@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v151</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v152</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -1830,12 +1830,19 @@ function toggleUserMenu(){
         if(v!=null) backup.mo[s]=v;
       }
       // Custo de máquina: custos/maq/<secao>
-      const maqSecs=['deprec','depConfig','central','centralDep','empilhadeiras','potencias','horasMes','energia','prodPorSetor','gg','ggCustom','diretos','moldes','pessoasSetor','config'];
+      const maqSecs=['deprec','depConfig','central','centralDep','empilhadeiras','potencias','horasMes','energia','prodPorSetor','gg','ggCustom','diretos','moldes','pessoasSetor','config','historico'];
       backup.maq={};
       for(const s of maqSecs){
         let v = await lerNuvem('custos/maq/'+s);
         if(v===undefined){ try{ const blob=JSON.parse(localStorage.getItem('pedroni:custos/maq_bloco')||'null'); if(blob && blob[s]!==undefined) v=blob[s]; }catch(e){} }
         if(v!=null) backup.maq[s]=v;
+      }
+      // Frete: custos/frete/<secao>
+      backup.frete={};
+      for(const s of ['caminhoes','motoristas','operacao','capacidade','historico']){
+        let v = await lerNuvem('custos/frete/'+s);
+        if(v===undefined){ try{ const blob=JSON.parse(localStorage.getItem('pedroni:custos/frete_bloco')||'null'); if(blob && blob[s]!==undefined) v=blob[s]; }catch(e){} }
+        if(v!=null) backup.frete[s]=v;
       }
       const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
       const url=URL.createObjectURL(blob);
@@ -2248,7 +2255,7 @@ const DMAQ_DEFAULT = {"setores": ["Blocos maquina PWR", "Blocos maquina Gervasi"
 // ==================== MÓDULO CUSTO DE MÁQUINA ====================
 let DMaq = null;
 let maqReady = false;
-const MAQ_SECOES = ['deprec','depConfig','central','centralDep','empilhadeiras','potencias','horasMes','energia','prodPorSetor','gg','ggCustom','diretos','moldes','pessoasSetor','config'];
+const MAQ_SECOES = ['deprec','depConfig','central','centralDep','empilhadeiras','potencias','horasMes','energia','prodPorSetor','gg','ggCustom','diretos','moldes','pessoasSetor','config','historico'];
 const _maqLastWriteSec = {};
 const _maqTimers = {};
 
@@ -2542,6 +2549,7 @@ async function _maqCarregarDadosAssincrono(container){
     // garante produção da M.O. e pesos
     await _maqGarantirDados();
     window.__maqD = DMaq;
+    try{ _maqTirarFotoMes(false); }catch(e){ console.warn('foto mensal máquina', e&&e.message); }
     if(maqReady && container) { try{ runCustoMaquina(container); }catch(e){ console.error('maq re-render', e); } }
   }catch(e){ console.error('maq carga assíncrona', e); }
 }
@@ -2844,7 +2852,7 @@ function renderMaq(container){
   const res=calcMaq();
   const SET=_maqSet().filter(s=>!_maqEhCentral(s));
   const abaAtiva=_maqAbaAtual||'resumo'; // mantém a aba aberta ao re-renderizar
-  const ABAS=[['resumo','Resumo'],['energia','Energia'],['deprec','Depreciação'],['diretos','Gastos diretos'],['gerais','Gastos gerais'],['moldes','Moldes'],['importar','Importar']];
+  const ABAS=[['resumo','Resumo'],['energia','Energia'],['deprec','Depreciação'],['diretos','Gastos diretos'],['gerais','Gastos gerais'],['moldes','Moldes'],['importar','Importar'],['historico','Histórico']];
   let h='<div id="maq-container" class="module-view">';
   h+='<div class="maq-abas">';
   ABAS.forEach(([k,t])=>{ h+='<button class="maq-aba'+(k===abaAtiva?' on':'')+'" data-aba="'+k+'">'+t+'</button>'; });
@@ -2872,6 +2880,76 @@ function _maqRenderAba(aba, res){
   if(aba==='gerais') return _maqAbaGerais(box);
   if(aba==='moldes') return _maqAbaMoldes(box);
   if(aba==='importar') return _maqAbaImportar(box);
+  if(aba==='historico') return _maqAbaHistorico(box);
+}
+
+// ===================== HISTÓRICO DO CUSTO DE MÁQUINA =====================
+// Foto automática 1x por mês (ao abrir a aba, depois que os dados carregam), salva em custos/maq/historico:
+// { 'YYYY-MM': { data, total, setores:{ setor:{energia,deprec,diretos,gerais,total,porTon,ton} } } }
+function _histMesLbl(m){ try{ const [a,me]=m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][(+me)-1]+'/'+a; }catch(e){ return m; } }
+// seta de variação: custo que SOBE = vermelho, que CAI = verde
+function _histSeta(atual, ant){
+  if(ant==null || !(ant>0) || atual==null) return '';
+  const d=(atual-ant)/ant*100; if(Math.abs(d)<0.5) return '';
+  return ' <small style="color:'+(d>0?'#e0603c':'#4a9')+'">'+(d>0?'▲':'▼')+Math.abs(d).toFixed(0)+'%</small>';
+}
+function _maqTirarFotoMes(forcar){
+  if(!DMaq) return false;
+  if(!DMaq.historico || typeof DMaq.historico!=='object' || Array.isArray(DMaq.historico)) DMaq.historico={};
+  const mes=new Date().toISOString().slice(0,7);
+  if(DMaq.historico[mes] && !forcar) return false;
+  let res; try{ res=calcMaq(); }catch(e){ return false; }
+  const r2=x=>Math.round((Number(x)||0)*100)/100;
+  const SET=_maqSet().filter(s=>!_maqEhCentral(s));
+  const foto={data:new Date().toISOString().slice(0,10), total:0, setores:{}};
+  let soma=0;
+  SET.forEach(st=>{ const r=res[st]||{}; foto.setores[st]={energia:r2(r.energia),deprec:r2(r.deprec),diretos:r2(r.diretos),gerais:r2(r.gerais),total:r2(r.total),porTon:r2(r.porTon),ton:r2(r.ton)}; soma+=Number(r.total)||0; });
+  if(!(soma>0)) return false; // dados ainda não carregaram: não grava foto vazia
+  foto.total=r2(soma);
+  DMaq.historico[mes]=foto;
+  salvarSecaoMaq('historico');
+  return true;
+}
+let _maqHistSetor='__total';
+function _maqAbaHistorico(box){
+  const H=(DMaq.historico && typeof DMaq.historico==='object')?DMaq.historico:{};
+  const meses=Object.keys(H).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort();
+  let h='<div class="maq-nota">Foto mensal do custo de máquina, tirada <b>automaticamente 1x por mês</b> quando você abre esta aba. Mostra o que mudou: energia, depreciação, gastos diretos e gerais. <button id="maq-foto-ja" style="margin-left:6px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surf2);color:var(--txt);cursor:pointer;font-size:.72rem">📸 Atualizar foto deste mês</button></div>';
+  if(!meses.length){
+    h+='<div class="maq-aviso" style="border:1px solid var(--line);border-radius:9px">Ainda não há fotos. A primeira é tirada assim que os dados da máquina terminam de carregar (ou clique no botão acima).</div>';
+    box.innerHTML=h; _maqBindHist(box); return;
+  }
+  const setores={}; meses.forEach(m=>Object.keys((H[m]&&H[m].setores)||{}).forEach(x=>setores[x]=1));
+  h+='<div class="maq-field" style="margin:10px 0"><label>Ver</label><select id="maq-hist-sel"><option value="__total"'+(_maqHistSetor==='__total'?' selected':'')+'>Todas as máquinas (total)</option>';
+  Object.keys(setores).forEach(x=>{ h+='<option value="'+x.replace(/"/g,'&quot;')+'"'+(_maqHistSetor===x?' selected':'')+'>'+x+'</option>'; });
+  h+='</select></div>';
+  h+='<div style="overflow-x:auto"><table class="frete-tbl" style="min-width:620px"><thead><tr><th>Mês</th><th class="r">Energia</th><th class="r">Depreciação</th><th class="r">Gastos diretos</th><th class="r">Gastos gerais</th><th class="r">Total/mês</th>'+(_maqHistSetor==='__total'?'':'<th class="r">R$/ton</th>')+'</tr></thead><tbody>';
+  let ant=null;
+  meses.forEach(m=>{
+    const f=H[m]||{}; let r;
+    if(_maqHistSetor==='__total'){
+      r={energia:0,deprec:0,diretos:0,gerais:0,total:0};
+      Object.values(f.setores||{}).forEach(x=>{ ['energia','deprec','diretos','gerais','total'].forEach(k=>r[k]+=Number(x&&x[k])||0); });
+    } else r=(f.setores||{})[_maqHistSetor];
+    if(!r){ h+='<tr><td>'+_histMesLbl(m)+'</td><td colspan="6" style="color:var(--txt3)">(máquina não existia nesta foto)</td></tr>'; return; }
+    const a=ant||{};
+    h+='<tr><td><b>'+_histMesLbl(m)+'</b></td>';
+    h+='<td class="r">R$ '+_maqFmt(r.energia)+_histSeta(r.energia,a.energia)+'</td>';
+    h+='<td class="r">R$ '+_maqFmt(r.deprec)+_histSeta(r.deprec,a.deprec)+'</td>';
+    h+='<td class="r">R$ '+_maqFmt(r.diretos)+_histSeta(r.diretos,a.diretos)+'</td>';
+    h+='<td class="r">R$ '+_maqFmt(r.gerais)+_histSeta(r.gerais,a.gerais)+'</td>';
+    h+='<td class="r"><b>R$ '+_maqFmt(r.total)+'</b>'+_histSeta(r.total,a.total)+'</td>';
+    if(_maqHistSetor!=='__total') h+='<td class="r">R$ '+_maqFmt(r.porTon)+_histSeta(r.porTon,a.porTon)+'</td>';
+    h+='</tr>';
+    ant=r;
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="maq-nota" style="font-size:.72rem">▲ vermelho = custo subiu em relação ao mês anterior · ▼ verde = caiu. R$/ton é o que vai pro custo de cada peça (× peso).</div>';
+  box.innerHTML=h; _maqBindHist(box);
+}
+function _maqBindHist(box){
+  const b=box.querySelector('#maq-foto-ja'); if(b) b.onclick=()=>{ if(!_maqTirarFotoMes(true)) alert('Ainda não dá pra tirar a foto: o custo de máquina está zerado (dados carregando ou sem lançamentos).'); _maqAbaHistorico(box); };
+  const sel=box.querySelector('#maq-hist-sel'); if(sel) sel.onchange=()=>{ _maqHistSetor=sel.value; _maqAbaHistorico(box); };
 }
 
 // ===================================================================
@@ -6456,7 +6534,7 @@ window.forcarBaixarMP = async function(){
 // Frete por peça = custo por viagem ÷ quantas peças cabem no caminhão.
 // Frete longo NÃO entra aqui — é adicional de orçamento, caso a caso.
 // ===================================================================
-const FRETE_SECOES = ['caminhoes','motoristas','operacao','capacidade'];
+const FRETE_SECOES = ['caminhoes','motoristas','operacao','capacidade','historico'];
 const FRETE_CAMINHOES_PADRAO = [
   {placa:'GIZ7B48',  modelo:'Ford Cargo 3031', modo:'reposicao', val:0, repo:0, vida:0},
   {placa:'IPU-6918', modelo:'Ford Cargo 2428', modo:'reposicao', val:0, repo:0, vida:0},
@@ -6470,7 +6548,8 @@ const DFRETE_DEFAULT = {
   caminhoes: FRETE_CAMINHOES_PADRAO.map(c=>Object.assign({},c)),
   motoristas: [],
   operacao: { entregasDia:2.6, nMotoristas:5, diasUteis:22, incluirLogistica:true },
-  capacidade: {}
+  capacidade: {},
+  historico: {}
 };
 
 let DFrete = null;
@@ -6685,6 +6764,7 @@ async function _freteCarregarDadosAssincrono(container){
     if(typeof _maqGarantirDados==='function'){ try{ await _maqGarantirDados(); }catch(e){} }
     await _freteGarantirMaq();
     window.__freteD = DFrete;
+    try{ _freteTirarFotoMes(false); }catch(e){ console.warn('foto mensal frete', e&&e.message); }
     if(freteReady && container){ try{ runFrete(container); }catch(e){ console.error('frete re-render', e); } }
   }catch(e){ console.error('frete carga assíncrona', e); }
 }
@@ -6701,6 +6781,7 @@ function _freteMerge(sec, val){
     return out;
   }
   if(sec==='motoristas'){ return _freteArr(val); }
+  if(sec==='historico'){ return (val && typeof val==='object' && !Array.isArray(val)) ? val : {}; }
   return val;
 }
 
@@ -6728,7 +6809,7 @@ function _freteRenderMantendoScroll(){
   window.scrollTo(0, sc);
 }
 
-const FRETE_ABAS=[['resumo','Resumo'],['caminhoes','Caminhões'],['motoristas','Motoristas'],['operacao','Operação'],['capacidade','Capacidade'],['longo','Frete longo']];
+const FRETE_ABAS=[['resumo','Resumo'],['caminhoes','Caminhões'],['motoristas','Motoristas'],['operacao','Operação'],['capacidade','Capacidade'],['longo','Frete longo'],['historico','Histórico']];
 function runFrete(container){
   if(!container) return;
   let h='<div class="maq-head"><div class="maq-head-t">Frete — custo de entrega</div></div>';
@@ -6745,6 +6826,7 @@ function runFrete(container){
   else if(_freteAbaAtual==='operacao') _freteAbaOperacao(body);
   else if(_freteAbaAtual==='capacidade') _freteAbaCapacidade(body);
   else if(_freteAbaAtual==='longo') _freteAbaLongo(body);
+  else if(_freteAbaAtual==='historico') _freteAbaHistorico(body);
 }
 
 // ---------- RESUMO ----------
@@ -6940,6 +7022,72 @@ function _freteFpLabel(id){
 
 // ---------- FRETE LONGO (calculadora) ----------
 let _freteLongoKm=null, _freteLongoDias=1, _freteLongoIdaVolta=true;
+// ===================== HISTÓRICO DO FRETE =====================
+// Foto automática 1x por mês, salva em custos/frete/historico:
+// { 'YYYY-MM': { data, caminhoes, motoristas, logistica, total, viagens, custoViagem, produtos:{ p<id>:{nome,porPeca} } } }
+function _freteTirarFotoMes(forcar){
+  if(!DFrete) return false;
+  if(!DFrete.historico || typeof DFrete.historico!=='object' || Array.isArray(DFrete.historico)) DFrete.historico={};
+  const mes=new Date().toISOString().slice(0,7);
+  if(DFrete.historico[mes] && !forcar) return false;
+  const r2=x=>Math.round((Number(x)||0)*100)/100;
+  const total=freteCustoMensalTotal();
+  if(!(total>0)) return false; // sem dados ainda: não grava foto vazia
+  const produtos={};
+  ((window.__mpD&&window.__mpD.produtos)||[]).forEach(p=>{
+    if(!p || p.id==null) return; const id='p'+p.id; let v=null; try{ v=fretePorPeca(id); }catch(e){}
+    if(v!=null && v>0) produtos[id]={nome:p.nome||id, porPeca:r2(v)};
+  });
+  DFrete.historico[mes]={ data:new Date().toISOString().slice(0,10), caminhoes:r2(freteTotalCaminhoes()), motoristas:r2(freteTotalMotoristas()),
+    logistica:r2(freteCustoLogisticaEmp()), total:r2(total), viagens:r2(freteViagensMes()), custoViagem:r2(freteCustoViagem()), produtos };
+  salvarSecaoFrete('historico');
+  return true;
+}
+let _freteHistProd='';
+function _freteAbaHistorico(box){
+  const H=(DFrete.historico && typeof DFrete.historico==='object')?DFrete.historico:{};
+  const meses=Object.keys(H).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort();
+  let h='<div class="maq-nota">Foto mensal do custo do frete, tirada <b>automaticamente 1x por mês</b> quando você abre o Frete. Mostra como mudou o custo da frota, dos motoristas e o custo por viagem. <button id="frete-foto-ja" style="margin-left:6px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surf2);color:var(--txt);cursor:pointer;font-size:.72rem">📸 Atualizar foto deste mês</button></div>';
+  if(!meses.length){
+    h+='<div class="maq-aviso" style="border:1px solid var(--line);border-radius:9px">Ainda não há fotos. A primeira é tirada assim que os dados do frete terminam de carregar (ou clique no botão acima).</div>';
+    box.innerHTML=h; _freteBindHist(box); return;
+  }
+  h+='<div style="overflow-x:auto"><table class="frete-tbl" style="min-width:640px"><thead><tr><th>Mês</th><th class="r">Caminhões</th><th class="r">Motoristas</th><th class="r">Carregamento</th><th class="r">Total/mês</th><th class="r">Viagens</th><th class="r">Custo/viagem</th></tr></thead><tbody>';
+  let a={};
+  meses.forEach(m=>{
+    const f=H[m]||{};
+    h+='<tr><td><b>'+_histMesLbl(m)+'</b></td>';
+    h+='<td class="r">R$ '+_freteFmt(f.caminhoes)+_histSeta(f.caminhoes,a.caminhoes)+'</td>';
+    h+='<td class="r">R$ '+_freteFmt(f.motoristas)+_histSeta(f.motoristas,a.motoristas)+'</td>';
+    h+='<td class="r">R$ '+_freteFmt(f.logistica)+_histSeta(f.logistica,a.logistica)+'</td>';
+    h+='<td class="r"><b>R$ '+_freteFmt(f.total)+'</b>'+_histSeta(f.total,a.total)+'</td>';
+    h+='<td class="r">'+(Number(f.viagens)||0).toLocaleString('pt-BR',{maximumFractionDigits:0})+'</td>';
+    h+='<td class="r"><b>R$ '+_freteFmt(f.custoViagem)+'</b>'+_histSeta(f.custoViagem,a.custoViagem)+'</td>';
+    h+='</tr>';
+    a=f;
+  });
+  h+='</tbody></table></div>';
+  // frete por peça de um produto ao longo dos meses
+  const nomes={}; meses.forEach(m=>Object.entries((H[m]&&H[m].produtos)||{}).forEach(([id,x])=>{ nomes[id]=(x&&x.nome)||id; }));
+  const ids=Object.keys(nomes).sort((x,y)=>String(nomes[x]).localeCompare(String(nomes[y])));
+  if(ids.length){
+    if(!_freteHistProd || !nomes[_freteHistProd]) _freteHistProd=ids[0];
+    h+='<div class="maq-field" style="margin:14px 0 8px"><label>Frete por peça de um produto</label><select id="frete-hist-prod">';
+    ids.forEach(id=>{ h+='<option value="'+id+'"'+(id===_freteHistProd?' selected':'')+'>'+nomes[id]+'</option>'; });
+    h+='</select></div><table class="frete-tbl"><thead><tr><th>Mês</th><th class="r">Frete por peça</th></tr></thead><tbody>';
+    let ant=null;
+    meses.forEach(m=>{ const x=((H[m]&&H[m].produtos)||{})[_freteHistProd]; const v=x?x.porPeca:null;
+      h+='<tr><td>'+_histMesLbl(m)+'</td><td class="r">'+(v!=null?'R$ '+_freteFmt(v)+_histSeta(v,ant):'<span style="color:var(--txt3)">—</span>')+'</td></tr>'; if(v!=null) ant=v; });
+    h+='</tbody></table>';
+  }
+  h+='<div class="maq-nota" style="font-size:.72rem">▲ vermelho = custo subiu em relação ao mês anterior · ▼ verde = caiu.</div>';
+  box.innerHTML=h; _freteBindHist(box);
+}
+function _freteBindHist(box){
+  const b=box.querySelector('#frete-foto-ja'); if(b) b.onclick=()=>{ if(!_freteTirarFotoMes(true)) alert('Ainda não dá pra tirar a foto: o custo do frete está zerado (dados carregando ou sem lançamentos).'); _freteAbaHistorico(box); };
+  const sel=box.querySelector('#frete-hist-prod'); if(sel) sel.onchange=()=>{ _freteHistProd=sel.value; _freteAbaHistorico(box); };
+}
+
 function _freteAbaLongo(box){
   const rsKm=freteRsPorKm(), custoDia=freteCustoDia(), kmMes=freteKmFrotaMes();
   const kmViagem = (_freteLongoKm!=null?_freteLongoKm:0) * (_freteLongoIdaVolta?2:1);
