@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v154</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v155</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -1711,19 +1711,38 @@ function _energiaContaLuz(){
   const antigo={}; if(manual) _janelaMeses(MESES_MEDIA_MOVEL, MES_CORTE_GERAL).forEach(m=>{ if(m<CORTE_GESTAO) antigo[m]=manual; });
   return _mediaComGestao(antigo, mapa);
 }
-// compras de um material vindas do Gestão: uma por mês (média ponderada; frete soma no preço)
+// compras de um material vindas do Gestão: uma por mês em que houve compra do material.
+// Preço do mês = preço do material (total pago ÷ quantidade) + frete por unidade.
+// Frete (ex.: CT-e do cimento) é lançado à parte, como "só o frete": se tiver a quantidade
+// transportada, vira R$/unidade (vale para o mês e para os seguintes até chegar outro frete);
+// sem quantidade, é dividido pela quantidade comprada no mesmo mês.
+// Crédito de imposto: o % do material vale sobre o total (material + frete), proporcional ao que tem nota.
 function _gestaoComprasMat(k){
-  const por={};
+  const mat={}, fretes=[];
   _gestaoPartes().forEach(p=>{ if(p.d!=='mp'||p.mat!==k) return;
-    const o=por[p.mes]=por[p.mes]||{v:0,q:0,vNF:0,qNF:0,data:'',forn:{}};
-    o.v+=p.valor; if(!p.frete) o.q+=p.qtd; if(p.comNota){ o.vNF+=p.valor; if(!p.frete) o.qNF+=p.qtd; }
+    if(p.frete){ fretes.push(p); return; }
+    const o=mat[p.mes]=mat[p.mes]||{v:0,q:0,vNF:0,data:'',forn:{}};
+    o.v+=p.valor; o.q+=p.qtd; if(p.comNota) o.vNF+=p.valor;
     if(p.data>o.data) o.data=p.data; if(p.forn) o.forn[p.forn]=1; });
-  return Object.keys(por).filter(m=>por[m].q>0).map(m=>{ const o=por[m], F=o.v/o.q;
-    let precoNF, qtdeNF, qtdeReal=o.q;
-    if(o.qNF<=0){ precoNF=F; qtdeNF=1e-9; }                 // tudo sem nota: sem crédito
-    else if(o.qNF>=o.q-1e-9){ precoNF=F; qtdeNF=o.q; }        // tudo com nota: crédito cheio
-    else { precoNF=o.vNF/o.qNF; qtdeNF=o.qNF; }               // parte com nota: crédito proporcional
-    return {data:o.data, preco:Math.round(F*10000)/10000, qtde:Math.round(o.q*1000)/1000, forn:Object.keys(o.forn).join(', '), precoNF, qtdeNF, qtdeReal, gestao:true}; });
+  const fMes={}; fretes.forEach(f=>{ const o=fMes[f.mes]=fMes[f.mes]||{vq:0,q:0,vNF_q:0,v0:0,vNF0:0};
+    if(f.qtd>0){ o.vq+=f.valor; o.q+=f.qtd; if(f.comNota) o.vNF_q+=f.valor; } else { o.v0+=f.valor; if(f.comNota) o.vNF0+=f.valor; } });
+  const meses=Array.from(new Set(Object.keys(mat).concat(Object.keys(fMes)))).sort();
+  let fuUlt=0, fracUlt=1; const out=[];
+  meses.forEach(m=>{
+    const fm=fMes[m];
+    if(fm && fm.q>0){ fuUlt=fm.vq/fm.q; fracUlt=fm.vq>0?fm.vNF_q/fm.vq:1; }
+    const o=mat[m]; if(!o || !(o.q>0)) return;
+    let fu=fuUlt, fuNF=fuUlt*fracUlt;
+    if(fm && fm.v0>0){ fu+=fm.v0/o.q; fuNF+=fm.vNF0/o.q; }        // frete sem quantidade: rateado pela compra do mês
+    const pm=o.v/o.q, F=pm+fu, comNotaUn=o.vNF/o.q+fuNF;
+    const frac=F>0?Math.min(1,comNotaUn/F):0;
+    let precoNF=F, qtdeNF, qtdeReal=o.q;
+    if(frac<=1e-6) qtdeNF=1e-9; else if(frac>=0.9999) qtdeNF=o.q; else qtdeNF=o.q*frac;   // custoUnit: crédito × fração com nota
+    out.push({data:o.data, preco:Math.round(F*10000)/10000, qtde:Math.round(o.q*1000)/1000,
+      forn:Object.keys(o.forn).join(', ')+(fu>0?' · material R$ '+pm.toFixed(2)+' + frete R$ '+fu.toFixed(2):''),
+      precoNF, qtdeNF, qtdeReal, gestao:true, precoMaterial:pm, fretePorUn:fu});
+  });
+  return out;
 }
 
 async function initAuth(){
