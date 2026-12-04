@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v158</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v159</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -8491,6 +8491,7 @@ function initPrecoFinal(container){
 function _precoGarantirDados(){
   if(!DPreco){ DPreco = JSON.parse(JSON.stringify(PRECO_DEFAULT)); }
   if(!DPreco.tabela) DPreco.tabela={};
+  if(!DPreco.precos2 || typeof DPreco.precos2!=='object' || Array.isArray(DPreco.precos2)) DPreco.precos2={}; // { prodId:{sn, cnr, snr} }
   if(!DPreco.params) DPreco.params=JSON.parse(JSON.stringify(PRECO_DEFAULT.params));
   if(DPreco.lucro==null) DPreco.lucro=PRECO_DEFAULT.lucro;
   if(!DPreco.historico) DPreco.historico={}; // { 'YYYY-MM': { prodId:{nome,custo,preco,margemN,margemS,lucroN,lucroS} } }
@@ -8512,19 +8513,41 @@ function _precoTirarFotoMes(forcar){
   prods.forEach(p=>{
     const id=_precoId(p);
     let custo=0; try{ custo=precoCustoProduto(p).total; }catch(e){ custo=0; }
-    const preco=parseFloat((DPreco.tabela||{})[id])||0;
+    const pp=_precoPrecos(id); const preco=pp.cn, precoSN=pp.sn;
     let margemN=null, margemS=null, lucroN=null, lucroS=null;
     if(preco>0 && custo>0){
       const mN=_precoMargemDePreco(custo, p, preco, true);
-      const mS=_precoMargemDePreco(custo, p, preco, false);
       if(mN){ margemN=Math.round(mN.margemLiq*100)/100; lucroN=Math.round(mN.lucroLiq*100)/100; }
+    }
+    if(precoSN>0 && custo>0){
+      const mS=_precoMargemDePreco(custo, p, precoSN, false);
       if(mS){ margemS=Math.round(mS.margemLiq*100)/100; lucroS=Math.round(mS.lucroLiq*100)/100; }
     }
-    foto[id]={ nome:(p.nome||id), custo:Math.round(custo*100)/100, preco, margemN, margemS, lucroN, lucroS };
+    foto[id]={ nome:(p.nome||id), custo:Math.round(custo*100)/100, preco, precoSN, margemN, margemS, lucroN, lucroS };
   });
   DPreco.historico[mes]=foto;
   salvarSecaoPreco('historico');
   return true;
+}
+
+// Os 4 preços de venda de um produto:
+//  cn  = com nota (com frete)  → DPreco.tabela[id]  (campo antigo, mantido)
+//  sn  = sem nota (com frete)  → DPreco.precos2[id].sn
+//  cnr = com nota, SEM frete (cliente retira)  → DPreco.precos2[id].cnr
+//  snr = sem nota, SEM frete (cliente retira)  → DPreco.precos2[id].snr
+function _precoPrecos(id){
+  const x=((DPreco&&DPreco.precos2)||{})[id]||{};
+  const n=v=>{ const f=parseFloat(v); return (isNaN(f)||f<=0)?0:f; };
+  return { cn:n(((DPreco&&DPreco.tabela)||{})[id]), sn:n(x.sn), cnr:n(x.cnr), snr:n(x.snr) };
+}
+function _precoSetPreco(id, k, v){
+  _precoGarantirDados();
+  const f=parseFloat(v); const vazio=(isNaN(f)||f<=0);
+  if(k==='cn'){ if(vazio) delete DPreco.tabela[id]; else DPreco.tabela[id]=f; salvarSecaoPreco('tabela'); return; }
+  const o=Object.assign({}, DPreco.precos2[id]||{});
+  if(vazio) delete o[k]; else o[k]=f;
+  if(Object.keys(o).length) DPreco.precos2[id]=o; else delete DPreco.precos2[id];
+  salvarSecaoPreco('precos2');
 }
 
 // barra de abas Tabela | Histórico
@@ -8663,16 +8686,18 @@ function renderPreco(){
   lista.forEach(p=>{
     const id=_precoId(p);
     const custo=precoCustoProduto(p).total;
-    const preco=parseFloat((DPreco.tabela||{})[id])||0;
+    const _pp=_precoPrecos(id); const preco=_pp.cn, precoSN=_pp.sn;
     const corM=(v)=> v<0?'#e0603c':(v<8?'#e0a040':'#4a9');
     let mNtxt='—', mStxt='—', mNcor='var(--txt3)', mScor='var(--txt3)', prejuizo=false;
+    // margem % + valor R$ (lucro líquido por peça); cada uma com o SEU preço (com nota / sem nota)
     if(preco>0 && custo>0){
       const mN=_precoMargemDePreco(custo, p, preco, true);
-      const mS=_precoMargemDePreco(custo, p, preco, false);
-      // margem % + valor R$ (lucro líquido por peça)
       mNtxt='<b>'+_precoFmt(mN.margemLiq)+'%</b><br><span style="font-size:.68rem;font-weight:400">R$ '+_precoFmt(mN.lucroLiq)+'</span>'; mNcor=corM(mN.margemLiq);
-      mStxt='<b>'+_precoFmt(mS.margemLiq)+'%</b><br><span style="font-size:.68rem;font-weight:400">R$ '+_precoFmt(mS.lucroLiq)+'</span>'; mScor=corM(mS.margemLiq);
       prejuizo = mN.lucroLiq<0;
+    }
+    if(precoSN>0 && custo>0){
+      const mS=_precoMargemDePreco(custo, p, precoSN, false);
+      mStxt='<b>'+_precoFmt(mS.margemLiq)+'%</b><br><span style="font-size:.68rem;font-weight:400">R$ '+_precoFmt(mS.lucroLiq)+' · venda R$ '+_precoFmt(precoSN)+'</span>'; mScor=corM(mS.margemLiq);
     }
     h+='<tr class="preco-lin" data-id="'+id+'" style="cursor:pointer'+(prejuizo?';background:rgba(224,96,60,.08)':'')+'">';
     h+='<td>'+(p.nome||id)+(fatorVendaM2(p.nome)?' <span style="font-size:.65rem;color:var(--txt3)">por m²</span>':'')+(prejuizo?' <span title="prejuízo com nota" style="color:#e0603c">⚠</span>':'')+'</td>';
@@ -8719,7 +8744,7 @@ function _precoRenderDetalhe(c){
   const comp=precoCustoProduto(p);
   const gN=precoGrossUp(comp.total, p, true);
   const gS=precoGrossUp(comp.total, p, false);
-  const tabela=parseFloat((DPreco.tabela||{})[id])||0;
+  const PP=_precoPrecos(id);
   const temAnt = idx>0;
   const temProx = idx>=0 && idx<lista.length-1;
 
@@ -8761,26 +8786,41 @@ function _precoRenderDetalhe(c){
   }
   h+='</div>';
 
-  // SEU PREÇO DE VENDA → margem líquida (com e sem nota)
+  // SEU PREÇO DE VENDA → margem líquida: 4 preços (com/sem nota × com/sem frete)
+  const custoSemFrete=Math.max(0, comp.total-(comp.frete||0));
+  const un=(comp.fator>1?' por m²':'');
   h+='<div class="maq-card"><div class="maq-card-cab"><span class="maq-card-nome">Seu preço de venda → margem</span></div><div style="padding:10px">';
-  h+='<div class="maq-field"><label>Preço de venda (R$'+(comp.fator>1?' por m²':'')+')</label><input id="preco-tabela" type="number" step="0.01" value="'+(tabela||'')+'" placeholder="digite o preço que você vende"></div>';
-  if(tabela>0 && comp.total>0){
-    const mN=_precoMargemDePreco(comp.total, p, tabela, true);
-    const mS=_precoMargemDePreco(comp.total, p, tabela, false);
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">';
+  const campo=(k,lbl)=>'<div class="maq-field" style="margin:0"><label>'+lbl+' (R$'+un+')</label><input class="preco-pv" data-k="'+k+'" type="number" step="0.01" value="'+(PP[k]||'')+'" placeholder="digite o preço"></div>';
+  h+=campo('cn','Com nota');
+  h+=campo('cnr','Com nota · sem frete');
+  h+=campo('sn','Sem nota');
+  h+=campo('snr','Sem nota · sem frete');
+  h+='</div>';
+  const cols=[
+    {k:'cn',  t:'Com nota',             nota:true,  custo:comp.total},
+    {k:'cnr', t:'Com nota<br>sem frete', nota:true,  custo:custoSemFrete},
+    {k:'sn',  t:'Sem nota',             nota:false, custo:comp.total},
+    {k:'snr', t:'Sem nota<br>sem frete', nota:false, custo:custoSemFrete}
+  ].map(cl=>Object.assign(cl,{m:(PP[cl.k]>0 && cl.custo>0)?_precoMargemDePreco(cl.custo, p, PP[cl.k], cl.nota):null}));
+  if(cols.some(cl=>cl.m)){
     const corM=(v)=> v<0?'#e0603c':(v<8?'#e0a040':'#4a9');
-    h+='<table class="frete-tbl" style="margin-top:4px"><thead><tr><th></th><th class="r">Com nota</th><th class="r">Sem nota</th></tr></thead><tbody>';
-    h+='<tr><td>Preço de venda</td><td class="r">R$ '+_precoFmt(mN.preco)+'</td><td class="r">R$ '+_precoFmt(mS.preco)+'</td></tr>';
-    h+='<tr><td style="color:var(--txt3)">(−) Custo</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mN.custo)+'</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mS.custo)+'</td></tr>';
-    h+='<tr><td style="color:var(--txt3)">(−) PIS/Cofins + ICMS</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mN.impVenda)+'</td><td class="r" style="color:var(--txt3)">—</td></tr>';
-    h+='<tr><td style="color:var(--txt3)">(−) Admin</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mN.admin)+'</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mS.admin)+'</td></tr>';
-    h+='<tr><td style="color:var(--txt3)">(−) IRPJ + CSLL</td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(mN.irpjCsll)+'</td><td class="r" style="color:var(--txt3)">—</td></tr>';
-    h+='<tr style="border-top:2px solid var(--line)"><td><b>Lucro líquido</b></td><td class="r"><b style="color:'+corM(mN.lucroLiq)+'">R$ '+_precoFmt(mN.lucroLiq)+'</b></td><td class="r"><b style="color:'+corM(mS.lucroLiq)+'">R$ '+_precoFmt(mS.lucroLiq)+'</b></td></tr>';
-    h+='<tr><td><b>Margem líquida</b></td><td class="r"><b style="color:'+corM(mN.margemLiq)+'">'+_precoFmt(mN.margemLiq)+'%</b></td><td class="r"><b style="color:'+corM(mS.margemLiq)+'">'+_precoFmt(mS.margemLiq)+'%</b></td></tr>';
-    h+='</tbody></table>';
-    if(mN.lucroLiq<0) h+='<div class="maq-aviso" style="border:1px solid #e0603c;border-radius:9px;margin-top:8px">⚠ Com nota, nesse preço você tem <b>prejuízo</b> (o custo + impostos passam do preço de venda).</div>';
-    h+='<div class="maq-nota" style="font-size:.7rem;margin-top:6px">Margem líquida = o que sobra no seu bolso depois de custo, impostos e IRPJ/CSLL. Sem nota não paga PIS/Cofins, ICMS nem IRPJ/CSLL.</div>';
+    const dim=v=>'<td class="r" style="color:var(--txt3)">'+v+'</td>';
+    const linha=(rot,fn,estilo,forte)=>'<tr'+(estilo||'')+'><td'+(forte?'':' style="color:var(--txt3)"')+'>'+(forte?'<b>'+rot+'</b>':rot)+'</td>'+cols.map(cl=>cl.m?fn(cl.m,cl):dim('—')).join('')+'</tr>';
+    h+='<div style="overflow-x:auto;margin-top:10px"><table class="frete-tbl" style="min-width:560px"><thead><tr><th></th>'+cols.map(cl=>'<th class="r">'+cl.t+'</th>').join('')+'</tr></thead><tbody>';
+    h+=linha('Preço de venda',m=>'<td class="r">R$ '+_precoFmt(m.preco)+'</td>','',true);
+    h+=linha('(−) Custo',m=>dim('R$ '+_precoFmt(m.custo)));
+    h+=linha('(−) PIS/Cofins + ICMS',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.impVenda):'—'));
+    h+=linha('(−) Admin',m=>dim('R$ '+_precoFmt(m.admin)));
+    h+=linha('(−) IRPJ + CSLL',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.irpjCsll):'—'));
+    h+=linha('Lucro líquido',m=>'<td class="r"><b style="color:'+corM(m.lucroLiq)+'">R$ '+_precoFmt(m.lucroLiq)+'</b></td>',' style="border-top:2px solid var(--line)"',true);
+    h+=linha('Margem líquida',m=>'<td class="r"><b style="color:'+corM(m.margemLiq)+'">'+_precoFmt(m.margemLiq)+'%</b></td>','',true);
+    h+='</tbody></table></div>';
+    const prej=cols.filter(cl=>cl.m && cl.m.lucroLiq<0).map(cl=>cl.t.replace('<br>',' '));
+    if(prej.length) h+='<div class="maq-aviso" style="border:1px solid #e0603c;border-radius:9px;margin-top:8px">⚠ Prejuízo em: <b>'+prej.join(', ')+'</b> (custo + impostos passam do preço de venda).</div>';
+    h+='<div class="maq-nota" style="font-size:.7rem;margin-top:6px">Margem líquida = o que sobra no seu bolso depois de custo, impostos e IRPJ/CSLL. Sem nota não paga PIS/Cofins, ICMS nem IRPJ/CSLL. <b>Sem frete</b> = cliente retira na fábrica: o custo não inclui o frete-base (R$ '+_precoFmt(comp.frete||0)+').</div>';
   } else {
-    h+='<div class="maq-nota" style="font-size:.72rem">Digite o preço que você vende este produto pra ver quanto sobra líquido e a margem — com e sem nota.</div>';
+    h+='<div class="maq-nota" style="font-size:.72rem;margin-top:8px">Digite os preços que você vende este produto pra ver quanto sobra líquido e a margem em cada situação. Os campos vazios ficam de fora.</div>';
   }
   h+='</div></div>';
   h+='</div>';
@@ -8789,11 +8829,12 @@ function _precoRenderDetalhe(c){
   c.querySelector('#preco-voltar').onclick=()=>{ _precoDetalhe=null; renderPreco(); };
   const _bAnt=c.querySelector('#preco-ant'); if(_bAnt && temAnt) _bAnt.onclick=()=>{ _precoDetalhe=_precoId(lista[idx-1]); c.scrollTop=0; _precoRenderDetalhe(c); };
   const _bProx=c.querySelector('#preco-prox'); if(_bProx && temProx) _bProx.onclick=()=>{ _precoDetalhe=_precoId(lista[idx+1]); c.scrollTop=0; _precoRenderDetalhe(c); };
-  const t=c.querySelector('#preco-tabela');
-  if(t){
-    t.oninput=()=>{ if(!DPreco.tabela)DPreco.tabela={}; const v=parseFloat(t.value); if(isNaN(v)||v===0) delete DPreco.tabela[id]; else DPreco.tabela[id]=v; salvarSecaoPreco(); };
-    t.onblur=()=>{ _precoRenderDetalhe(c); }; // re-renderiza (margem/aviso) só ao sair do campo, sem perder foco durante a digitação
-  }
+  c.querySelectorAll('.preco-pv').forEach(t=>{
+    t.oninput=()=>{ _precoSetPreco(id, t.dataset.k, t.value); };
+    // re-renderiza (margens/aviso) só ao sair do campo; se foi pra outro campo de preço, devolve o foco a ele
+    t.onblur=(ev)=>{ const prox=ev.relatedTarget; const k=prox&&prox.classList&&prox.classList.contains('preco-pv')?prox.dataset.k:null;
+      _precoRenderDetalhe(c); if(k){ const n=c.querySelector('.preco-pv[data-k="'+k+'"]'); if(n) n.focus(); } };
+  });
 }
 
 function _precoFmt(n){ n=Number(n)||0; return n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -8808,7 +8849,7 @@ function salvarSecaoPreco(sec){
   const secoes = sec ? [sec] : ['tabela','config'];
   secoes.forEach(s=>{
     try{
-      const dado = _precoSanitize(s==='config' ? {lucro:DPreco.lucro, params:DPreco.params} : (s==='historico' ? DPreco.historico : DPreco.tabela));
+      const dado = _precoSanitize(s==='config' ? {lucro:DPreco.lucro, params:DPreco.params} : (s==='historico' ? DPreco.historico : (s==='precos2' ? DPreco.precos2 : DPreco.tabela)));
       _precoLastWriteSec[s]=JSON.stringify(dado);
       if(_precoTimers[s]) clearTimeout(_precoTimers[s]);
       _precoTimers[s]=setTimeout(()=>{
@@ -8834,21 +8875,22 @@ async function _precoCarregarDadosAssincrono(container){
     if(s==='config'){ if(val.lucro!=null) DPreco.lucro=val.lucro; if(val.params) DPreco.params=Object.assign({}, PRECO_DEFAULT.params, val.params); }
     else if(s==='tabela'){ DPreco.tabela=val||{}; }
     else if(s==='historico'){ DPreco.historico=val||{}; }
+    else if(s==='precos2'){ DPreco.precos2=(val&&typeof val==='object'&&!Array.isArray(val))?val:{}; }
   };
   try{
     if(window.__PRECO_DEMO){
       const blob=JSON.parse(localStorage.getItem('pedroni:custos/preco_bloco')||'{}');
-      ['tabela','config','historico'].forEach(s=>aplica(s, blob[s]));
+      ['tabela','config','historico','precos2'].forEach(s=>aplica(s, blob[s]));
     } else if(fb && db){
-      for(const s of ['tabela','config','historico']){
+      for(const s of ['tabela','config','historico','precos2']){
         try{ const snap=await new Promise((res,rej)=>{ try{ fb.onValue(fb.ref(db,'custos/preco/'+s), res, rej, {onlyOnce:true}); }catch(e){ rej(e); } }); aplica(s, snap&&snap.val&&snap.val()); }catch(e){}
       }
       // listeners vivos
-      ['tabela','config','historico'].forEach(s=>{
+      ['tabela','config','historico','precos2'].forEach(s=>{
         try{ fb.onValue(fb.ref(db,'custos/preco/'+s), snap=>{
           const v=snap&&snap.val&&snap.val();
           if(v==null) return;
-          const atual = s==='config'?{lucro:DPreco.lucro,params:DPreco.params} : (s==='historico'?DPreco.historico:DPreco.tabela);
+          const atual = s==='config'?{lucro:DPreco.lucro,params:DPreco.params} : (s==='historico'?DPreco.historico:(s==='precos2'?DPreco.precos2:DPreco.tabela));
           if(JSON.stringify(_precoSanitize(atual))===JSON.stringify(v)) return; // eco
           aplica(s,v);
           if(_precoContainer && document.getElementById('preco-container')) renderPreco();
