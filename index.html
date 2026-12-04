@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v159</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v160</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -8090,6 +8090,7 @@ function _precoRateioCentrais(MO, FAM, folha){
   });
   return extra;
 }
+let _precoMoDet={}; // nome do produto -> {set, ch, pes, ocu, pd} (pra justificar variação no histórico)
 function _precoMoPeca(nomeProduto){
   try{
     const MO=window.__moD; if(!MO||!MO.produtos) return 0;
@@ -8124,6 +8125,7 @@ function _precoMoPeca(nomeProduto){
         const ocup=parseFloat(prod.ocup)||0;
         const prodDia=parseFloat(prod.prodDia)||0;
         const custoDia=pessoasProd*ocup*jornada*custoHora;
+        _precoMoDet[nomeProduto]={set:f, ch:custoHora, pes:pessoasProd, ocu:ocup, pd:prodDia};
         return prodDia>0 ? custoDia/prodDia : 0;
       }
     }
@@ -8506,13 +8508,14 @@ function _precoMesAtual(){ return new Date().toISOString().slice(0,7); }
 function _precoTirarFotoMes(forcar){
   _precoGarantirDados();
   const mes=_precoMesAtual();
-  if(DPreco.historico[mes] && !forcar) return false;
+  // regrava a foto do mês se ela ainda não tem o detalhamento (fotos tiradas antes da v160)
+  if(DPreco.historico[mes] && !forcar && DPreco.historico[mes].__drv) return false;
   const prods=_precoProdutos();
   if(!prods.length) return false; // dados ainda não carregaram; não grava foto vazia
   const foto={};
   prods.forEach(p=>{
     const id=_precoId(p);
-    let custo=0; try{ custo=precoCustoProduto(p).total; }catch(e){ custo=0; }
+    let custo=0, cp=null; try{ cp=precoCustoProduto(p); custo=cp.total; }catch(e){ custo=0; }
     const pp=_precoPrecos(id); const preco=pp.cn, precoSN=pp.sn;
     let margemN=null, margemS=null, lucroN=null, lucroS=null;
     if(preco>0 && custo>0){
@@ -8524,7 +8527,26 @@ function _precoTirarFotoMes(forcar){
       if(mS){ margemS=Math.round(mS.margemLiq*100)/100; lucroS=Math.round(mS.lucroLiq*100)/100; }
     }
     foto[id]={ nome:(p.nome||id), custo:Math.round(custo*100)/100, preco, precoSN, margemN, margemS, lucroN, lucroS };
+    try{
+      const r4=x=>Math.round((Number(x)||0)*10000)/10000;
+      if(cp) foto[id].c={mp:r4(cp.mp), mo:r4(cp.mo), maq:r4(cp.maq), molde:r4(cp.molde), frete:r4(cp.frete)};
+      const md=_precoMoDet[p.nome]||{};
+      const setM=_precoSetorDoProduto(p.nome);
+      const mq=(setM && _precoMaqCache && _precoMaqCache[setM]) ? _precoMaqCache[setM].porTon : null;
+      const cap=(typeof DFrete!=='undefined' && DFrete && DFrete.capacidade) ? parseFloat(DFrete.capacidade['p'+p.id])||null : null;
+      foto[id].d={set:md.set||null, ch:md.ch!=null?r4(md.ch):null, pes:md.pes!=null?md.pes:null, ocu:md.ocu!=null?md.ocu:null, pd:md.pd!=null?md.pd:null,
+                  setM:setM||null, ton:mq!=null?r4(mq):null, cap};
+    }catch(e){}
   });
+  // motivos gerais do mês (iguais pra todos os produtos)
+  try{
+    const D=window.__mpD||{}; const r4=x=>Math.round((Number(x)||0)*1000000)/1000000;
+    const mat={}; _PRECO_KEYS.forEach(k=>{ mat[k]=r4(_precoCustoUnitEm(D,k,'')); });
+    const aco={}; Object.keys(D.precosAco||{}).forEach(k=>aco[k]=r4(D.precosAco[k]));
+    const emb={}; Object.keys(D.precosEmb||{}).forEach(k=>emb[k]=r4(D.precosEmb[k]));
+    let cv=null; try{ if(typeof freteCustoViagem==='function') cv=r4(freteCustoViagem()); }catch(e){}
+    foto.__drv={ data:new Date().toISOString().slice(0,10), mat, aco, emb, cv, adm:r4(_precoAdminFrac()) };
+  }catch(e){ foto.__drv={ data:new Date().toISOString().slice(0,10) }; }
   DPreco.historico[mes]=foto;
   salvarSecaoPreco('historico');
   return true;
@@ -8581,7 +8603,7 @@ function _precoRenderHistorico(c){
   const fotoU=DPreco.historico[ultimo]||{};
   const fotoP=DPreco.historico[primeiro]||{};
   // ids presentes na última foto
-  const ids=Object.keys(fotoU);
+  const ids=Object.keys(fotoU).filter(k=>k.indexOf('__')!==0);
   const busca=(_precoBusca||'').toLowerCase();
   const linhas=ids.filter(id=>!busca || ((fotoU[id]&&fotoU[id].nome)||'').toLowerCase().includes(busca))
                   .sort((a,b)=>((fotoU[a].nome||'').localeCompare(fotoU[b].nome||'')));
@@ -8614,6 +8636,98 @@ function _precoRenderHistorico(c){
   c.innerHTML=h; _precoBindHist(c);
 }
 
+// ---------- JUSTIFICATIVA da variação de um produto entre duas fotos ----------
+const _PRECO_LBL={areiaInd:'Areia industrial',granilha:'Granilha',pedrisco:'Pedrisco',brita:'Brita 1',areiaNat:'Areia natural',cimento:'Cimento',aditivo:'Aditivo',aditivo2:'Aditivo 2',fibraAco:'Fibra de aço'};
+function _precoFmtU(n){ n=Number(n)||0; return n.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:4}); }
+function _precoSinal(v){ return (v>0?'+':'−')+'R$ '+_precoFmt(Math.abs(v)); }
+function _precoJustifica(id, fA, fB){
+  const a=fA[id], b=fB[id]; if(!a||!b) return '';
+  const dA=fA.__drv||{}, dB=fB.__drv||{};
+  const itens=[]; const EPS=0.005;
+  const cor=v=>v>0?'#e0603c':'#4a9';
+  const tag=(txt,v)=>'<span style="color:'+cor(v)+'">'+txt+'</span>';
+  const dCusto=(b.custo||0)-(a.custo||0);
+  if(Math.abs(dCusto)>=EPS){
+    if(!a.c || !b.c || !dA.mat || !dB.mat){
+      itens.push('Custo '+tag(_precoSinal(dCusto),dCusto)+' — sem detalhamento: a foto de um dos meses foi tirada antes deste recurso existir.');
+    } else {
+      // --- matéria-prima: quanto cada material mudou de preço × quanto vai na peça
+      const dMp=b.c.mp-a.c.mp;
+      if(Math.abs(dMp)>=EPS){
+        const D=window.__mpD||{}; const prods=(D.produtos||[]);
+        const p=prods.find(x=>_precoId(x)===id);
+        const sub=[]; let expl=0;
+        if(p){
+          const f=(typeof fatorVendaM2==='function'?fatorVendaM2(p.nome):0)||1;
+          const t=(D.tracos||[]).find(x=>x&&x.id===p.traco);
+          if(t){
+            let pb=0; ['areiaInd','granilha','pedrisco','brita','areiaNat','cimento'].forEach(k=>pb+=parseFloat(t.materiais&&t.materiais[k])||0);
+            if(pb>0) _PRECO_KEYS.forEach(k=>{
+              const q=parseFloat(t.materiais&&t.materiais[k])||0; if(!q) return;
+              const u0=dA.mat[k], u1=dB.mat[k]; if(u0==null||u1==null||Math.abs(u1-u0)<1e-7) return;
+              const imp=(q/pb)*(parseFloat(p.pesoPeca)||0)*f*(u1-u0); if(Math.abs(imp)<EPS) return;
+              const m=(D.agregados||{})[k]||{}; const un=(String(m.um||'kg').toLowerCase());
+              sub.push((_PRECO_LBL[k]||k)+' R$ '+_precoFmtU(u0)+' → R$ '+_precoFmtU(u1)+'/'+un+' ('+tag(_precoSinal(imp),imp)+')'); expl+=imp;
+            });
+          }
+          Object.keys(p.aco||{}).forEach(tp=>{
+            const q=parseFloat(p.aco[tp])||0; if(!q) return;
+            const u0=(dA.aco||{})[tp], u1=(dB.aco||{})[tp]; if(u0==null||u1==null||Math.abs(u1-u0)<1e-7) return;
+            const imp=q*f*(u1-u0); if(Math.abs(imp)<EPS) return;
+            sub.push('Aço '+tp+' R$ '+_precoFmtU(u0)+' → R$ '+_precoFmtU(u1)+' ('+tag(_precoSinal(imp),imp)+')'); expl+=imp;
+          });
+          if(p.pecasPalete>0){
+            const qq={'Palete':1,'Selo':p.qtdeSelo||0,'Fita PET':p.qtdeFita||0,'Filme Strech':p.qtdeFilme||0};
+            Object.keys(qq).forEach(k=>{
+              if(!qq[k]) return; const u0=(dA.emb||{})[k], u1=(dB.emb||{})[k]; if(u0==null||u1==null||Math.abs(u1-u0)<1e-7) return;
+              const imp=qq[k]*f*(u1-u0)/p.pecasPalete; if(Math.abs(imp)<EPS) return;
+              sub.push(k+' R$ '+_precoFmtU(u0)+' → R$ '+_precoFmtU(u1)+' ('+tag(_precoSinal(imp),imp)+')'); expl+=imp;
+            });
+          }
+        }
+        const resto=dMp-expl;
+        if(Math.abs(resto)>=0.01) sub.push('mudança no traço, peso ou quantidades ('+tag(_precoSinal(resto),resto)+')');
+        itens.push('<b>Matéria-prima</b> '+tag(_precoSinal(dMp),dMp)+(sub.length?': '+sub.join('; '):''));
+      }
+      // --- mão de obra
+      const dMo=b.c.mo-a.c.mo;
+      if(Math.abs(dMo)>=EPS){
+        const xa=a.d||{}, xb=b.d||{}; const sub=[];
+        if(xa.ch!=null && xb.ch!=null && Math.abs(xb.ch-xa.ch)>=0.005) sub.push('custo/hora do setor '+(xb.set||'')+' R$ '+_precoFmt(xa.ch)+' → R$ '+_precoFmt(xb.ch)+' (salários, encargos, EPI ou nº de pessoas)');
+        if(xa.set && xb.set && xa.set!==xb.set) sub.push('mudou de setor: '+xa.set+' → '+xb.set);
+        if(xa.pd!=null && xb.pd!=null && xa.pd!==xb.pd) sub.push('produção/dia '+xa.pd+' → '+xb.pd);
+        if(xa.pes!=null && xb.pes!=null && xa.pes!==xb.pes) sub.push('pessoas no produto '+xa.pes+' → '+xb.pes);
+        if(xa.ocu!=null && xb.ocu!=null && xa.ocu!==xb.ocu) sub.push('% do dia '+Math.round(xa.ocu*100)+'% → '+Math.round(xb.ocu*100)+'%');
+        itens.push('<b>Mão de obra</b> '+tag(_precoSinal(dMo),dMo)+(sub.length?': '+sub.join('; '):''));
+      }
+      // --- máquina
+      const dMq=b.c.maq-a.c.maq;
+      if(Math.abs(dMq)>=EPS){
+        const xa=a.d||{}, xb=b.d||{}; let sub='';
+        if(xa.ton!=null && xb.ton!=null) sub=': custo da '+(xb.setM||'máquina')+' R$ '+_precoFmt(xa.ton)+'/ton → R$ '+_precoFmt(xb.ton)+'/ton (energia, depreciação ou gastos — veja Máquina → Histórico)';
+        itens.push('<b>Máquina</b> '+tag(_precoSinal(dMq),dMq)+sub);
+      }
+      // --- molde
+      const dMl=b.c.molde-a.c.molde;
+      if(Math.abs(dMl)>=EPS) itens.push('<b>Molde</b> '+tag(_precoSinal(dMl),dMl)+' (preço, vida útil ou peças por ciclo do molde)');
+      // --- frete
+      const dFr=b.c.frete-a.c.frete;
+      if(Math.abs(dFr)>=EPS){
+        const sub=[];
+        if(dA.cv!=null && dB.cv!=null && Math.abs(dB.cv-dA.cv)>=0.005) sub.push('custo por viagem R$ '+_precoFmt(dA.cv)+' → R$ '+_precoFmt(dB.cv)+' (caminhões, motoristas ou nº de viagens — veja Frete → Histórico)');
+        const xa=a.d||{}, xb=b.d||{};
+        if(xa.cap!=null && xb.cap!=null && xa.cap!==xb.cap) sub.push('cabem no caminhão '+xa.cap+' → '+xb.cap);
+        itens.push('<b>Frete</b> '+tag(_precoSinal(dFr),dFr)+(sub.length?': '+sub.join('; '):''));
+      }
+    }
+  }
+  // --- o que mexeu na margem sem ser custo
+  if((a.preco||0)!==(b.preco||0) && (a.preco>0||b.preco>0)) itens.push('Preço de venda c/nota R$ '+_precoFmt(a.preco||0)+' → R$ '+_precoFmt(b.preco||0));
+  if((a.precoSN||0)!==(b.precoSN||0) && (a.precoSN>0||b.precoSN>0)) itens.push('Preço de venda s/nota R$ '+_precoFmt(a.precoSN||0)+' → R$ '+_precoFmt(b.precoSN||0));
+  if(dA.adm!=null && dB.adm!=null && Math.abs(dB.adm-dA.adm)>=0.0001) itens.push('Admin '+_precoFmt(dA.adm*100)+'% → '+_precoFmt(dB.adm*100)+'% (afeta a margem)');
+  return itens.length ? '<ul style="margin:2px 0 4px 16px;padding:0">'+itens.map(t=>'<li style="margin:2px 0">'+t+'</li>').join('')+'</ul>' : '';
+}
+
 function _precoRenderHistDetalhe(c){
   const meses=_precoMesesHist();
   const id=_precoHistProd;
@@ -8622,7 +8736,7 @@ function _precoRenderHistDetalhe(c){
   h+='<div style="margin:4px 0 12px"><button id="preco-hist-voltar" style="padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surf2);color:var(--txt);cursor:pointer">← voltar ao histórico</button></div>';
   h+='<div class="maq-card" style="padding:0;overflow-x:auto"><table class="frete-tbl" style="min-width:620px"><thead><tr>';
   h+='<th>Mês</th><th class="r">Custo</th><th class="r">Preço venda</th><th class="r">Margem c/nota</th><th class="r">Lucro c/nota</th><th class="r">Margem s/nota</th></tr></thead><tbody>';
-  let custoAnt=null;
+  let custoAnt=null, fotoAnt=null;
   meses.forEach(m=>{
     const f=DPreco.historico[m]||{}; const r=f[id];
     if(!r){ h+='<tr><td>'+_precoMesLabel(m)+'</td><td colspan="5" style="color:var(--txt3);text-align:center">(produto não existia nesta foto)</td></tr>'; return; }
@@ -8637,8 +8751,14 @@ function _precoRenderHistDetalhe(c){
     h+='<td class="r" style="color:'+corM(r.lucroN)+'">'+(r.lucroN!=null?'R$ '+_precoFmt(r.lucroN):'—')+'</td>';
     h+='<td class="r" style="color:'+corM(r.margemS)+'">'+(r.margemS!=null?_precoFmt(r.margemS)+'%':'—')+'</td>';
     h+='</tr>';
+    if(fotoAnt){
+      const j=_precoJustifica(id, fotoAnt, f);
+      h+='<tr><td colspan="6" style="font-size:.74rem;color:var(--txt2);padding-top:0;border-top:none">'+(j?'<span style="color:var(--txt3)">Por que mudou desde '+_precoMesLabel(fotoAnt.__mes||'')+':</span>'+j:'<span style="color:var(--txt3)">Sem mudanças em relação ao mês anterior.</span>')+'</td></tr>';
+    }
+    fotoAnt=Object.assign({__mes:m}, f);
   });
-  h+='</tbody></table></div></div>';
+  h+='</tbody></table></div>';
+  h+='<div class="maq-nota" style="font-size:.72rem">Vermelho = aumentou o custo · verde = baixou. A justificativa compara cada foto com a do mês anterior. Fotos tiradas antes da v160 não têm o detalhamento.</div></div>';
   c.innerHTML=h;
   const vb=c.querySelector('#preco-hist-voltar'); if(vb) vb.onclick=()=>{ _precoHistProd=null; renderPreco(); };
 }
@@ -8874,7 +8994,7 @@ async function _precoCarregarDadosAssincrono(container){
     if(val==null) return;
     if(s==='config'){ if(val.lucro!=null) DPreco.lucro=val.lucro; if(val.params) DPreco.params=Object.assign({}, PRECO_DEFAULT.params, val.params); }
     else if(s==='tabela'){ DPreco.tabela=val||{}; }
-    else if(s==='historico'){ DPreco.historico=val||{}; }
+    else if(s==='historico'){ DPreco.historico=(typeof _desanitizeKeys==='function') ? (_desanitizeKeys(val)||{}) : (val||{}); }
     else if(s==='precos2'){ DPreco.precos2=(val&&typeof val==='object'&&!Array.isArray(val))?val:{}; }
   };
   try{
