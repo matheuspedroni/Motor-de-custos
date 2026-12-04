@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v157</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v158</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -7727,6 +7727,16 @@ function _adminAbaFaturamento(box){
 let _adminImportPrev = null; // prévia: { meses:{YYYY-MM:{admin,relevar,imob,duvida}}, duvidas:[], linhas:N }
 
 // --- classificador: mesma regra combinada com o Matheus (memória classificacao-gastos-admin) ---
+// Retirada/pró-labore dos sócios: JÁ está na aba Pessoal (cadastro fixo, R$ 8.000 por sócio = R$ 32.000/mês).
+// Se o importador somasse a linha da planilha também, os sócios entrariam DUAS vezes no admin.
+// Plano de saúde dos sócios NÃO entra aqui (fica nas Despesas).
+function _adminEhRetiradaSocio(desc, conta, dre){
+  const d=_normTxt(desc), c=_normTxt(conta), r=_normTxt(dre);
+  if(c.indexOf('retirada socio')>=0 || c.indexOf('pro-labore')>=0 || c.indexOf('pro labore')>=0 || c.indexOf('prolabore')>=0) return true;
+  if(d.indexOf('retirada socio')>=0 || d.indexOf('pro-labore')>=0 || d.indexOf('pro labore')>=0 || d.indexOf('prolabore')>=0) return true;
+  if(r.indexOf('socio')>=0 && (d.indexOf('salario')>=0 || d.indexOf('retirada')>=0) && d.indexOf('plano')<0) return true;
+  return false;
+}
 function _adminClassifica(desc, conta, dre){
   const d=(desc||'').toLowerCase(), c=(conta||'').toLowerCase(), r=(dre||'').toLowerCase();
   // OBRA / IMOBILIZADO (não é despesa)
@@ -7754,6 +7764,7 @@ function _adminClassifica(desc, conta, dre){
   if((d.includes('pedágio')||d.includes('pedagio')) && r==='frete vendas') return 'admin';
   // ADMIN
   if(r==='frete vendas') return 'relevar'; // o resto do frete vendas (combustível/manut.) já no FROTA
+  if(_adminEhRetiradaSocio(desc, conta, dre)) return 'relevar'; // já no Pessoal (não duplicar)
   if(r==='sócios' || c.includes('retirada sócios') || d.includes('salário')&&r==='sócios') return 'admin';
   if(c.includes('plano saúde') || c.includes('plano de saúde') || d.includes('plano')&&r==='sócios') return 'admin';
   if(r==='financeiro' || c.includes('taxas cartão') || c.includes('tarifas banc')) return 'admin';
@@ -7852,7 +7863,7 @@ function _adminProcessarCsv(texto){
     if(!val) continue;
     const mes=ci.mes>=0?_adminParseMes(campos[ci.mes]):null;
     let cls;
-    if(formatoNovo){ cls=_adminClassificaTipo(campos[ci.tipo]||''); }
+    if(formatoNovo){ cls=_adminClassificaTipo(campos[ci.tipo]||''); if(cls==='admin' && _adminEhRetiradaSocio(desc, conta, dre)) cls='relevar'; }
     else { cls=_adminClassifica(desc, conta, dre); }
     nLinhas++;
     const mk=mes||'(sem mês)';
