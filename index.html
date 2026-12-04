@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v155</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v157</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -1643,13 +1643,17 @@ async function migrarVendaM2(){
   const H=(await fb.get(fb.ref(db,'custos/preco/historico'))).val()||{};
   for(const mes in H){ const foto=H[mes]||{};
     for(const k in fat){ const e=foto[k]; if(!e) continue; const c=parseFloat(e.custo)||0, pr=parseFloat(e.preco)||0;
-      if((c>0&&c<20)||(pr>0&&pr<20)){ const f=fat[k], m=x=>x==null?x:Math.round(x*f*100)/100;
-        await fb.set(fb.ref(db,'custos/preco/historico/'+mes+'/'+k), Object.assign({}, e, {custo:m(e.custo), preco:m(e.preco), lucroN:m(e.lucroN), lucroS:m(e.lucroS)})); n++; } } }
+      if((c>0&&c<20)||(pr>0&&pr<20)){ const f=fat[k], novo=Object.assign({}, e);
+        ['custo','preco','lucroN','lucroS'].forEach(c2=>{ const v=parseFloat(e[c2]); if(isFinite(v)) novo[c2]=Math.round(v*f*100)/100; else delete novo[c2]; });
+        Object.keys(novo).forEach(c2=>{ if(novo[c2]===undefined) delete novo[c2]; });
+        await fb.set(fb.ref(db,'custos/preco/historico/'+mes+'/'+k), novo); n++; } } }
   await fb.set(flagRef,{em:Date.now(), alteracoes:n});
   console.log('venda por m² aplicada:', n);
 }
 
 const CORTE_GESTAO='2027-01';
+// a partir do corte, o que vem do Gestão fica BLOQUEADO para lançamento manual aqui (evita duplicar)
+function _bloqGestao(){ return new Date().toISOString().slice(0,7) >= CORTE_GESTAO; }
 function _gestaoIniciar(){
   if(window.__gestaoWatching) return; window.__gestaoWatching=true;
   if(!window.__gestaoD) window.__gestaoD={fin:{}};
@@ -1749,6 +1753,7 @@ async function initAuth(){
   FIREBASE_OK = await loadFirebase();
   DEMO = !FIREBASE_OK;
   if(FIREBASE_OK){ try{ _gestaoIniciar(); }catch(e){ console.warn('gestão', e); } }
+  if(_bloqGestao()){ const st=document.createElement('style'); st.textContent='#btn-nc{display:none!important}'; document.head.appendChild(st); }
   if(FIREBASE_OK){ try{ await migrarVendaM2(); }catch(e){ console.error('migração m²', e); alert('Não consegui passar os pavers/piso grama para m²: '+e.message); } }
   if(FIREBASE_OK){ try{ await migrarTuboSingular(); }catch(e){ console.error('migração tubo', e); alert('Não consegui aplicar a troca TUBOS → TUBO: '+e.message); } }
   if(FIREBASE_OK){ try{ await migrarNomes2611(); }catch(e){ console.error('migração 26/11', e); alert('Não consegui aplicar a troca de nomes / produtos novos: '+e.message); } }
@@ -3285,6 +3290,7 @@ function _maqRenderPreviaMaq(box){
       const diretoMes=prev.porSetor[s]||{};
       Object.keys(diretoMes).sort().forEach(m=>{
         if(!/^\d{4}-\d{2}/.test(m)) return;
+        if(m>=CORTE_GESTAO) return; // do corte em diante vem do Gestão
         const v=Math.round((diretoMes[m]||0)*100)/100;
         if(v<=0) return;
         DMaq.diretos[s].push({ data:m+'-15', desc:TAG, valor:v });
@@ -3295,7 +3301,7 @@ function _maqRenderPreviaMaq(box){
     if(!DMaq.gg) DMaq.gg={};
     const KGER='g_importado_geral';
     const mensal={};
-    Object.keys(prev.geral).forEach(m=>{ if(/^\d{4}-\d{2}/.test(m)){ const v=Math.round((prev.geral[m]||0)*100)/100; if(v) mensal[m]=v; } });
+    Object.keys(prev.geral).forEach(m=>{ if(/^\d{4}-\d{2}/.test(m) && m<CORTE_GESTAO){ const v=Math.round((prev.geral[m]||0)*100)/100; if(v) mensal[m]=v; } });
     if(Object.keys(mensal).length){
       DMaq.gg[KGER]={ nome:'Manutenção geral (planilha)', cat:'Instalações fabris', valor:0, rateio:'producao', mensal:mensal };
     } else {
@@ -3436,7 +3442,8 @@ function _maqAbaEnergia(box){
   const e=DMaq.energia||{}; const cfg=DMaq.config||{};
   let h='<div class="maq-head"><div class="maq-head-t">Energia</div><span class="help" onclick="abrirAjuda(&#39;maq_energia&#39;)">?</span></div>';
   h+='<div class="maq-field"><label>Conta de luz paga (média mensal, R$)</label>';
-  h+='<input type="number" id="maq-conta" value="'+((e.valorPago!=null?e.valorPago:0))+'"></div>';
+  h+='<input type="number" id="maq-conta" '+(_bloqGestao()?'disabled title="vem do Gestão" ':'')+'value="'+((e.valorPago!=null?e.valorPago:0))+'"></div>';
+  if(_bloqGestao() && !(_gestaoAtivo() && Object.keys(_gestaoMapa(p=>p.d==='energia')).length)) h+='<div class="maq-nota">📥 A partir de 01/2027 a conta de luz vem das notas classificadas como <b>Energia</b> no Gestão (aparece aqui a partir do primeiro mês fechado). O valor acima vale até lá.</div>';
   if(_gestaoAtivo() && Object.keys(_gestaoMapa(p=>p.d==='energia')).length) h+='<div class="maq-nota">📥 Usando a média das contas de luz classificadas no <b>Gestão</b>: R$ '+_maqFmt(_energiaContaLuz())+'/mês. O valor acima vale só para os meses antes de 01/2027.</div>';
   h+='<div class="maq-field"><label>% da conta que é demanda (fixa): <b id="maq-fd-lbl">'+Math.round((cfg.fracDemanda!=null?cfg.fracDemanda:0.42)*100)+'%</b></label>';
   h+='<input type="range" id="maq-fd" min="0" max="100" value="'+Math.round((cfg.fracDemanda!=null?cfg.fracDemanda:0.42)*100)+'"></div>';
@@ -3563,7 +3570,7 @@ function _maqAbaDeprec(box){
 // GASTOS DIRETOS: por setor, por evento com data (média mensal)
 function _maqAbaDiretos(box){
   let h='<div class="maq-head"><div class="maq-head-t">Gastos diretos</div><span class="help" onclick="abrirAjuda(&#39;maq_diretos&#39;)">?</span></div>';
-  if(_gestaoAtivo()) h+='<div class="maq-nota">📥 A partir de 01/2027 os gastos diretos vêm das notas classificadas no <b>Gestão</b> (lista abaixo de cada setor). O que está lançado aqui vale só para os meses antes.</div>';
+  if(_gestaoAtivo()||_bloqGestao()) h+='<div class="maq-nota">📥 A partir de 01/2027 os gastos diretos vêm das notas classificadas no <b>Gestão</b> (lista abaixo de cada setor). Lançar à mão aqui está bloqueado; o que já estava lançado vale só para os meses antes.</div>';
   _maqSet().forEach(s=>{
     const arr=_maqArr((DMaq.diretos||{})[s]);
     h+='<div class="maq-dep"><div class="maq-dep-cab">'+s+' <span class="maq-med">média R$ '+_maqFmt(diretoSetorMaq(s))+'/mês</span></div>';
@@ -3575,6 +3582,7 @@ function _maqAbaDiretos(box){
     h+='<button class="maq-mini maq-add-gd" data-s="'+s+'">+ lançar gasto</button></div>';
   });
   box.innerHTML=h;
+  if(_bloqGestao()){ box.querySelectorAll('.maq-gd input').forEach(i=>i.disabled=true); box.querySelectorAll('.maq-add-gd,.maq-gd .maq-del').forEach(b=>b.remove()); }
   box.querySelectorAll('.maq-add-gd').forEach(b=>{ b.onclick=()=>{ const s=b.dataset.s; if(!DMaq.diretos)DMaq.diretos={}; if(!DMaq.diretos[s])DMaq.diretos[s]=[]; DMaq.diretos[s].push({data:DMaq.hoje||new Date().toISOString().slice(0,10),desc:'',valor:0}); salvarSecaoMaq('diretos'); _maqAbaDiretos(box); }; });
   box.querySelectorAll('.maq-gd-data').forEach(i=>{ i.onchange=()=>{ DMaq.diretos[i.dataset.s][i.dataset.i].data=i.value; salvarSecaoMaq('diretos'); _maqAbaDiretos(box); }; });
   box.querySelectorAll('.maq-gd-desc').forEach(i=>{ i.oninput=()=>{ DMaq.diretos[i.dataset.s][i.dataset.i].desc=i.value; salvarSecaoMaq('diretos'); }; });
@@ -3599,7 +3607,7 @@ function _maqAbaGerais(box){
   _maqGarantirGGPadrao();
   let h='<div class="maq-head"><div class="maq-head-t">Gastos gerais</div><span class="help" onclick="abrirAjuda(&#39;maq_gerais&#39;)">?</span></div>';
   h+='<div class="maq-head-sub">Custos da fábrica que não são de uma máquina só. Preencha os que você tem; deixe zerado os que não usa. Cada um é rateado por toda a produção (padrão: por horas).</div>';
-  if(_gestaoAtivo()) h+='<div class="maq-nota">📥 A partir de 01/2027 os valores vêm das notas classificadas no <b>Gestão</b> (média dos meses). O número digitado aqui vale só para os meses antes disso. Aqui você só escolhe o <b>rateio</b> de cada item.</div>';
+  if(_gestaoAtivo()||_bloqGestao()) h+='<div class="maq-nota">📥 A partir de 01/2027 os valores vêm das notas classificadas no <b>Gestão</b> (média dos meses). O número digitado aqui vale só para os meses antes disso. Aqui você só escolhe o <b>rateio</b> de cada item.</div>';
   h+='<div class="maq-tot-gg">Total: R$ '+_maqFmt(totalGGMaq())+'/mês</div>';
   const gg=DMaq.gg||{};
   // agrupa por categoria, na ordem do default
@@ -3629,7 +3637,7 @@ function _maqAbaGerais(box){
 function _maqGGRow(k, g, cust){
   const SET=_maqSet().filter(s=>!_maqEhCentral(s));
   const rat=g.rateio||'horas';
-  const temHist=(g && g.mensal && typeof g.mensal==='object' && Object.keys(g.mensal).length) || _gestaoAtivo();
+  const temHist=(g && g.mensal && typeof g.mensal==='object' && Object.keys(g.mensal).length) || _gestaoAtivo() || _bloqGestao();
   let h='<div class="maq-gg">';
   if(cust) h+='<input type="text" class="maq-gg-nome" data-k="'+k+'" placeholder="nome" value="'+(g.nome||'')+'">';
   else h+='<span class="maq-gg-lbl">'+(g.nome||k)+'</span>';
@@ -4999,6 +5007,7 @@ function renderListaCompras(k){
   });
 }
 function salvarCompra(k){
+  if(_bloqGestao()){ alert('A partir de 01/2027 as compras de material vêm das notas classificadas no Gestão Pedroni (Matéria-prima). Lance a nota lá.'); return; }
   const data=document.getElementById('nc-data').value;
   const preco=parseFloat(document.getElementById('nc-preco').value)||0;
   const qtde=parseFloat(document.getElementById('nc-qtde').value)||0;
@@ -7648,9 +7657,10 @@ function _adminAbaDespesas(box){
   }
 
   // botão pra abrir/fechar a grade manual
-  h+='<button class="maq-mini" id="admin-toggle-manual" style="margin:4px 0 10px">'+(_adminDespManual?'▲ fechar lançamento à mão':'+ lançar à mão (itens avulsos)')+'</button>';
+  if(!_bloqGestao()) h+='<button class="maq-mini" id="admin-toggle-manual" style="margin:4px 0 10px">'+(_adminDespManual?'▲ fechar lançamento à mão':'+ lançar à mão (itens avulsos)')+'</button>';
+  else h+='<div class="maq-nota" style="font-size:.72rem">Lançar à mão está bloqueado desde 01/2027: as despesas vêm do Gestão.</div>';
 
-  if(_adminDespManual){
+  if(_adminDespManual && !_bloqGestao()){
   h+='<div id="admin-grade-manual">';
   h+='<div class="maq-nota" style="font-size:.72rem">Use só para um gasto que <b>não veio na planilha</b>. O que vem da planilha é controlado pela aba Importar — não precisa digitar aqui.</div>';
   ordem.forEach(cat=>{
@@ -7914,7 +7924,7 @@ function _adminRenderPrevia(box){
     if(!confirm('Lançar o admin de '+meses.length+' mês(es) nas Despesas? Os valores importados substituem o item "Importado da planilha" de cada mês.')) return;
     if(!DAdmin.despesas) DAdmin.despesas={};
     const chave='iImportado_da_planilha';
-    meses.forEach(m=>{ const a=prev.meses[m].admin; if(a<=0) return; if(!DAdmin.despesas[m]) DAdmin.despesas[m]={}; DAdmin.despesas[m][chave]=Math.round(a*100)/100; });
+    meses.forEach(m=>{ const a=prev.meses[m].admin; if(a<=0 || m>=CORTE_GESTAO) return; if(!DAdmin.despesas[m]) DAdmin.despesas[m]={}; DAdmin.despesas[m][chave]=Math.round(a*100)/100; });
     salvarSecaoAdmin('despesas');
     // adiciona o item "Importado da planilha" à lista de itens (categoria Outros) p/ aparecer na aba Despesas
     DAdmin.extraCats=_adminArr(DAdmin.extraCats);
