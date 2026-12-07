@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v162</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v163</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -2635,7 +2635,13 @@ function _maqRegistrarAjudas(){
   Object.assign(window.AJUDAS_ALL, {
   preco_final:{t:'Preço Final', c:'<p>Junta todos os custos de cada produto — <b>matéria-prima + mão de obra + máquina + molde + frete-base</b> — e calcula o <b>preço mínimo</b> pra não ter prejuízo, usando a fórmula de <i>gross-up</i>:</p><p style="font-family:monospace;font-size:.8rem;background:var(--surf2);padding:8px;border-radius:6px">Preço = Custo ÷ (1 − PIS/Cofins − ICMS − Admin − Lucro/(1−IRPJ−CSLL))</p><p><b>Com nota</b> aplica ICMS, PIS/Cofins, IRPJ e CSLL. <b>Sem nota</b> tira esses impostos (preço menor). IRPJ (25%) e CSLL (9%) incidem sobre o lucro — por isso o lucro efetivo é maior que o lucro-alvo. Admin vem do módulo Admin (média móvel sobre o faturamento).</p><p>Digite seu <b>preço de tabela atual</b> em cada produto pra ver a margem real e se você está vendendo abaixo do mínimo (⚠).</p>'},
   maq_resumo:{t:'Custo de máquina por setor', c:'<p>Cada máquina tem um custo mensal formado por 4 partes: <b>energia</b>, <b>depreciação</b>, <b>gastos diretos</b> e <b>gastos gerais</b>.</p><p>Esse total é dividido pela produção do setor (em toneladas) para dar o <b>custo por tonelada</b> — que depois entra no preço de cada peça conforme o peso dela.</p><p>O custo/tonelada que vai pro preço é o <b>na capacidade</b>: pegamos as toneladas por dia que a máquina faz quando roda (da produção real, então respeita um produto por vez e o seu mix) e multiplicamos pelos dias úteis do mês. Assim o produto não paga os dias em que a máquina ficou parada.</p><p>O consumo de energia acompanha a produção; demanda, depreciação, gastos diretos e gerais são fixos e se diluem na capacidade. O que sobra é o <b>custo de ociosidade</b>: custo real da fábrica, acompanhado à parte, fora do preço da peça.</p><p>A energia das <b>centrais</b> é repassada só às máquinas que cada central atende, por KG.</p>'},
-  maq_energia:{t:'Energia', c:'<p>A conta de luz é dividida entre os setores em duas partes:</p><p><b>Demanda</b> (a parte fixa que você paga pela potência contratada) é rateada pela <b>potência instalada</b> de cada máquina.</p><p><b>Consumo</b> (a energia efetivamente usada) é rateado por <b>potência × horas</b> de operação.</p><p>Informe a conta média paga, o % que é demanda, e a potência (kW) e horas/mês de cada máquina.</p>'},
+  maq_energia:{t:'Energia', c:'<p>A conta de luz é dividida em duas partes: <b>demanda</b> (fixa, % que você define) e <b>consumo</b> (o resto).</p><p>As duas são rateadas entre as máquinas por <b>kWh = potência × horas</b>. As horas saem dos dias com produção real lançada na M.O. × jornada — máquina parada não paga.</p><p><b>Potência</b>: use a média do ciclo medida com o alicate (P = 1,732 × 380 V × A × 0,85), não a placa do motor.</p><p><b>Centrais</b>: rodam nos dias das máquinas que atendem, e a energia delas é repassada só a essas máquinas, por KG. Um misturador que só atende uma máquina (ex.: Misturador A → PWR) pode ser somado direto na potência dessa máquina.</p>'},
+  maq_capacidade:{t:'Capacidade', c:'<p>Quanto a máquina produziria se rodasse <b>todos os dias úteis</b> do mês.</p><p>Conta: <b>toneladas por dia rodado × dias úteis</b>. As t/dia vêm da sua produção real — então já respeitam que a máquina faz <b>um produto por vez</b> e o seu mix de verdade. Só os dias parados saem da conta.</p><p>Ex.: PWR fez 574 t em 12 dias → 47,8 t/dia × 22 = ~1.050 t de capacidade.</p><p>Por que usar capacidade e não a produção real? Porque o custo fixo da máquina (depreciação, demanda, gastos) não deve ficar mais caro por peça só porque a máquina ficou parada — senão o preço sobe justo quando falta venda (a “espiral da morte”).</p>'},
+  maq_custo_real:{t:'Custo real (com ociosidade)', c:'<p>É o custo total da máquina no mês ÷ a produção <b>real</b>. Mostra quanto cada tonelada custou de fato, incluindo os dias parados.</p><p>Fica aqui só para <b>comparar</b>. O que vai para o preço é o R$/t em destaque no topo do card (na capacidade).</p><p>Diferença grande entre os dois = máquina rodando pouco.</p>'},
+  maq_ociosidade:{t:'Ociosidade', c:'<p>É o custo fixo da máquina nos dias em que ela <b>ficou parada</b>: depreciação, demanda, gastos diretos e gerais que você paga mesmo sem produzir.</p><p><b>Não entra no preço da peça daquela máquina</b> (para o paver/tubo não ficar caro por causa dos dias parados).</p><p>Mas o dinheiro sai do caixa de qualquer jeito, então a <b>soma de todas as máquinas</b> vira um <b>% do faturamento</b> e entra no Preço Final de todos os produtos, igual ao Admin. É assim que empresas grandes fazem: custo do produto na capacidade + capacidade ociosa como custo do período, coberta pelo markup.</p><p><b>Mão de obra NÃO entra aqui.</b> Quem roda entre setores deve estar como “rateio” na M.O., com o % de tempo em cada setor — aí o custo dessa pessoa se dilui na outra produção.</p><p>Ociosidade que se repete todo mês (estrutural) é sinal para decidir sobre a máquina (vender mais para ela ou desativar), não para mexer no preço.</p>'},
+  maq_energia_central:{t:'Energia das centrais', c:'<p>Parte da energia deste setor que veio das <b>centrais dosadoras</b> que o atendem (rateada por KG entre as máquinas marcadas em “abastece quais máquinas?” na M.O.).</p><p>Já está somada na Energia total do card — é só informativo.</p><p>Central sem máquina marcada reparte a energia entre todas as máquinas.</p>'},
+  maq_ocios_total:{t:'Ociosidade total da fábrica', c:'<p>Soma da ociosidade de todas as máquinas, em R$/mês, e quanto ela representa do <b>faturamento médio</b> (o mesmo faturamento que o Admin usa).</p><p>Esse <b>%</b> entra no Preço Final de todos os produtos, como o Admin.</p><p>Se o faturamento ainda não foi lançado no Admin, o % fica 0 e a ociosidade não entra no preço.</p>'},
+  preco_ociosidade:{t:'Ociosidade das máquinas no preço', c:'<p>É o custo das máquinas paradas (soma da ociosidade de todas, aba Máquina → Resumo) ÷ o faturamento médio.</p><p>Entra no preço de <b>todos</b> os produtos como um % sobre a venda, igual ao Admin — com e sem nota.</p><p>Assim o preço cobre esse custo que existe de verdade, mas sem jogá-lo só no produto da máquina que ficou parada.</p><p>O R$/t de máquina de cada peça já é calculado <b>na capacidade</b>, então não há cobrança dupla.</p>'},
   maq_deprec:{t:'Depreciação', c:'<p>É a reserva mensal para repor a máquina no futuro. Mesmo uma máquina velha e quitada continua depreciando pelo <b>valor de reposição</b> — assim você junta o dinheiro para trocá-la quando precisar.</p><p><b>Valor fixo:</b> você informa direto o R$/mês.</p><p><b>Por reposição:</b> informe quanto custaria repor a máquina hoje e a vida útil em anos; o app calcula o R$/mês (reposição ÷ vida ÷ 12).</p><p>As empilhadeiras servem todas as máquinas, então são rateadas por KG entre todas. Cada central é rateada por KG só entre as máquinas que ela abastece (a lista vem da aba Mão de obra → "esta central abastece quais máquinas").</p>'},
   maq_diretos:{t:'Gastos diretos', c:'<p>Gastos específicos de uma máquina: correias, discos, reparos daquele equipamento.</p><p>Lance cada gasto com a <b>data</b> em que aconteceu. O app faz a <b>média móvel de 6 meses</b> (a partir de agosto/2026) — assim uma compra grande feita uma vez não estoura o custo de um único mês, ela se dilui.</p><p>Você pode lançar à mão ou <b>importar da planilha</b> (aba Importar). Os dois convivem.</p><p><b>Moldes de prensa têm aba própria</b> (Moldes), porque se diluem por peça, não por mês.</p>'},
   maq_importar:{t:'Importar planilha', c:'<p>Lê a <b>mesma planilha de gastos</b> que sua irmã preenche (salva como CSV UTF-8) e lança automaticamente os gastos de <b>manutenção e consumo</b> de cada máquina, como <b>média mensal</b>.</p><p>Pela coluna <b>Centro de Custo</b>, cada gasto vai pra máquina certa. O que for <b>compra de máquina</b> (imobilizado) é ignorado — já está na Depreciação. <b>Matéria-prima</b> também é ignorada — já está no custo do produto.</p><p>Os gastos de produção marcados como <b>"Geral"</b> (sem máquina específica) são rateados entre as máquinas conforme a produção lançada na Mão de Obra.</p>'},
@@ -3465,7 +3471,14 @@ function _moldeVidaLabel(id){
 function _maqAbaResumo(box, res){
   const SET=_maqSet().filter(s=>!_maqEhCentral(s));
   let h='<div class="maq-head"><div class="maq-head-t">Resumo por máquina</div><span class="help" onclick="abrirAjuda(\'maq_resumo\')">?</span></div>';
-  h+='<div class="maq-head-sub">O custo/tonelada em destaque é o <b>na capacidade</b> (o que vai pro preço): toneladas por dia rodado × dias úteis. Os dias parados viram <b>custo de ociosidade</b>, mostrado à parte.</div>';
+  h+='<div class="maq-head-sub">O R$/t em destaque é o custo <b>na capacidade</b> <span class="help" onclick="abrirAjuda(\'maq_capacidade\')">?</span> — é o que vai pro preço da peça. Os dias parados viram <b>ociosidade</b> <span class="help" onclick="abrirAjuda(\'maq_ociosidade\')">?</span>, que entra no preço de todos os produtos como % do faturamento.</div>';
+  try{ let oc=0; SET.forEach(s=>{ oc+=((res[s]||{}).ociosidade)||0; });
+    let fat=0; try{ if(typeof adminMediaMovel==='function'){ const mm=adminMediaMovel(); fat=(mm&&mm.fat)||0; } }catch(e){}
+    h+='<div class="maq-card"><div class="maq-card-cab"><span class="maq-card-nome">Ociosidade total da fábrica <span class="help" onclick="abrirAjuda(\'maq_ocios_total\')">?</span></span><span class="maq-ton">'+(fat>0?_maqFmt(oc/fat*100)+'<small>% fat.</small>':'<small style="color:var(--txt3)">sem faturamento</small>')+'</span></div>';
+    h+='<div class="maq-card-rod"><div><span>Máquinas paradas</span><b>R$ '+_maqFmt(oc)+'/mês</b></div><div><span>Faturamento médio (Admin)</span><b>R$ '+_maqFmt(fat)+'</b></div></div>';
+    if(!(fat>0)) h+='<div class="maq-aviso">Lance o faturamento no Admin para esse % entrar no Preço Final.</div>';
+    h+='</div>';
+  }catch(e){}
   SET.forEach(s=>{
     const r=res[s]||{};
     const nMeses=_maqMesesComProd(s);
@@ -3484,10 +3497,10 @@ function _maqAbaResumo(box, res){
     h+='<div><span>Produção real (média'+(nMeses>0?' de '+nMeses+' '+(nMeses===1?'mês':'meses'):'')+')</span><b>'+_maqNum(r.ton||0)+' t</b></div></div>';
     if(!semProd){
       const dd=(r.dias||0).toFixed(1).replace('.',',');
-      h+='<div class="maq-card-rod" style="border-top:1px solid var(--line,#333)"><div><span>Capacidade ('+dd+' de '+(r.diasUteis||22)+' dias rodados)</span><b>'+_maqNum(r.tonCap||0)+' t</b></div>';
-      h+='<div><span>Custo real (com ociosidade)</span><b>R$ '+_maqFmt(r.porTonReal||0)+'/t</b></div></div>';
-      h+='<div class="maq-card-rod"><div><span>Ociosidade (fica na fábrica)</span><b>R$ '+_maqFmt(r.ociosidade||0)+'/mês</b></div>';
-      h+='<div><span>Energia das centrais (já na energia)</span><b>R$ '+_maqFmt(r.eCentral||0)+'</b></div></div>';
+      h+='<div class="maq-card-rod" style="border-top:1px solid var(--line,#333)"><div><span>Capacidade ('+dd+' de '+(r.diasUteis||22)+' dias rodados) <span class="help" onclick="abrirAjuda(\'maq_capacidade\')">?</span></span><b>'+_maqNum(r.tonCap||0)+' t</b></div>';
+      h+='<div><span>Custo real (com ociosidade) <span class="help" onclick="abrirAjuda(\'maq_custo_real\')">?</span></span><b>R$ '+_maqFmt(r.porTonReal||0)+'/t</b></div></div>';
+      h+='<div class="maq-card-rod"><div><span>Ociosidade (vai pro % geral) <span class="help" onclick="abrirAjuda(\'maq_ociosidade\')">?</span></span><b>R$ '+_maqFmt(r.ociosidade||0)+'/mês</b></div>';
+      h+='<div><span>Energia das centrais (já na energia) <span class="help" onclick="abrirAjuda(\'maq_energia_central\')">?</span></span><b>R$ '+_maqFmt(r.eCentral||0)+'</b></div></div>';
     }
     if(semProd) h+='<div class="maq-aviso">Sem produção lançada — cadastre a produção deste setor na aba M. obra (Produção real) para o custo/tonelada ser calculado.</div>';
     h+='</div>';
@@ -8400,6 +8413,7 @@ function precoGrossUp(custo, prod, comNota){
   const lucro=(parseFloat(DPreco.lucro)||0)/100;
   const ir=((P.irpj||0)+(P.csll||0))/100; // IRPJ + CSLL incidem juntos sobre o lucro
   const adminPct=_precoAdminFrac();
+  const ociosPct=_precoOciosFrac(); // v163: ociosidade das máquinas, % do faturamento
   let pis=0, icms=0, irEf=lucro/(1-ir);
   if(comNota){
     pis=(P.pisCofins||0)/100;
@@ -8412,9 +8426,9 @@ function precoGrossUp(custo, prod, comNota){
   // gross-up de PIS/Cofins/ICMS/IRPJ/CSLL e é somada ao preço no fim.
   const moArm=_precoMoArmacao(prod);
   const custoTribut=Math.max(0, custo - moArm);
-  const denom = 1 - pis - icms - adminPct - irEf;
-  if(denom<=0) return { preco:0, erro:'A soma de impostos + admin + lucro passou de 100% — impossível precificar.' };
-  return { preco: custoTribut/denom + moArm, denom, pis, icms, adminPct, lucroEf:irEf, moArmacao:moArm };
+  const denom = 1 - pis - icms - adminPct - ociosPct - irEf;
+  if(denom<=0) return { preco:0, erro:'A soma de impostos + admin + ociosidade + lucro passou de 100% — impossível precificar.' };
+  return { preco: custoTribut/denom + moArm, denom, pis, icms, adminPct, ociosPct, lucroEf:irEf, moArmacao:moArm };
 }
 
 // MARGEM a partir do PREÇO DE VENDA (o inverso do gross-up):
@@ -8427,6 +8441,7 @@ function _precoMargemDePreco(custo, prod, precoVenda, comNota){
   if(preco<=0) return null;
   const ir=((P.irpj||0)+(P.csll||0))/100;
   const adminPct=_precoAdminFrac();
+  const ociosPct=_precoOciosFrac(); // v163
   let pis=0, icms=0;
   if(comNota){ pis=(P.pisCofins||0)/100; icms=_precoIcmsCat(prod); }
   // impostos sobre a venda + admin (todos % sobre o preço de venda) + custo
@@ -8436,12 +8451,13 @@ function _precoMargemDePreco(custo, prod, precoVenda, comNota){
   const baseTribut=Math.max(0, preco - moArm);
   const impVenda = baseTribut*(pis+icms);
   const admin = preco*adminPct;
-  const lucroBruto = preco - impVenda - admin - custo; // antes de IRPJ/CSLL
+  const ocios = preco*ociosPct; // v163: ociosidade das máquinas (% sobre a venda, igual admin)
+  const lucroBruto = preco - impVenda - admin - ocios - custo; // antes de IRPJ/CSLL
   // IRPJ/CSLL incidem sobre o lucro, e só quando há nota (sem nota não tem base tributável)
   const irpjCsll = comNota ? Math.max(0, lucroBruto)*ir : 0;
   const lucroLiq = lucroBruto - irpjCsll;
   return {
-    preco, custo, impVenda, admin, lucroBruto, irpjCsll, lucroLiq, moArmacao:moArm,
+    preco, custo, impVenda, admin, ocios, ociosPct, lucroBruto, irpjCsll, lucroLiq, moArmacao:moArm,
     margemLiq: preco>0 ? lucroLiq/preco*100 : 0,
     margemBruta: preco>0 ? lucroBruto/preco*100 : 0,
     pis, icms, adminPct, ir
@@ -8455,6 +8471,19 @@ function _precoAdminFrac(){
   }catch(e){}
   return 0;
 }
+
+// v163: ociosidade das máquinas como fração do faturamento (mesmo faturamento médio do Admin).
+// = Σ ociosidade de todas as máquinas (calcMaq, R$/mês) ÷ faturamento médio mensal.
+function _precoOciosInfo(){
+  let custo=0, fat=0;
+  try{
+    const r=_precoMaqCache || (_precoMaqCache=((typeof calcMaq==='function')?calcMaq():{}));
+    Object.keys(r||{}).forEach(k=>{ if(!/^central/i.test(k)) custo+=(r[k]&&r[k].ociosidade)||0; });
+  }catch(e){}
+  try{ if(typeof adminMediaMovel==='function'){ const mm=adminMediaMovel(); fat=(mm&&mm.fat)||0; } }catch(e){}
+  return {custo, fat, frac: fat>0 ? custo/fat : 0};
+}
+function _precoOciosFrac(){ return _precoOciosInfo().frac; }
 
 // lista de produtos (array do módulo matéria-prima)
 function _precoProdutos(){
@@ -8614,7 +8643,7 @@ function _precoTirarFotoMes(forcar){
     const aco={}; Object.keys(D.precosAco||{}).forEach(k=>aco[k]=r4(D.precosAco[k]));
     const emb={}; Object.keys(D.precosEmb||{}).forEach(k=>emb[k]=r4(D.precosEmb[k]));
     let cv=null; try{ if(typeof freteCustoViagem==='function') cv=r4(freteCustoViagem()); }catch(e){}
-    foto.__drv={ data:new Date().toISOString().slice(0,10), mat, aco, emb, cv, adm:r4(_precoAdminFrac()) };
+    foto.__drv={ data:new Date().toISOString().slice(0,10), mat, aco, emb, cv, adm:r4(_precoAdminFrac()), oc:r4(_precoOciosFrac()) };
   }catch(e){ foto.__drv={ data:new Date().toISOString().slice(0,10) }; }
   DPreco.historico[mes]=foto;
   salvarSecaoPreco('historico');
@@ -8861,6 +8890,9 @@ function renderPreco(){
   h+='<div class="maq-field"><label>IRPJ sobre lucro (%)</label><input id="preco-irpj" type="number" step="0.5" value="'+(DPreco.params.irpj||0)+'"></div>';
   h+='<div class="maq-field"><label>CSLL sobre lucro (%)</label><input id="preco-csll" type="number" step="0.5" value="'+(DPreco.params.csll||0)+'"></div>';
   h+='<div class="maq-field"><label>Admin (% do faturamento)</label><input type="text" value="'+_precoFmt(adminPct)+'%" disabled title="vem do módulo Admin (média móvel)"></div>';
+  const _oc=_precoOciosInfo();
+  h+='<div class="maq-field"><label>Ociosidade máquinas (% do faturamento) <span class="help" onclick="abrirAjuda(&#39;preco_ociosidade&#39;)">?</span></label><input type="text" value="'+_precoFmt(_oc.frac*100)+'%" disabled title="vem da aba Máquina → Resumo"></div>';
+  h+='<div class="maq-nota" style="grid-column:1/-1;font-size:.7rem">Ociosidade = R$ '+_precoFmt(_oc.custo)+'/mês de máquinas paradas ÷ faturamento médio R$ '+_precoFmt(_oc.fat)+'. Entra em todos os produtos, como o Admin.'+(_oc.fat>0?'':' <b>Sem faturamento lançado no Admin → fica 0%.</b>')+'</div>';
   h+='</div></div>';
 
   // busca
@@ -8969,6 +9001,7 @@ function _precoRenderDetalhe(c){
     h+='<tr><td>PIS/Cofins</td><td class="r">'+_precoFmt(gN.pis*100)+'%</td><td class="r">—</td></tr>';
     h+='<tr><td>ICMS</td><td class="r">'+_precoFmt(gN.icms*100)+'%</td><td class="r">—</td></tr>';
     h+='<tr><td>Admin</td><td class="r">'+_precoFmt(gN.adminPct*100)+'%</td><td class="r">'+_precoFmt(gS.adminPct*100)+'%</td></tr>';
+    h+='<tr><td>Ociosidade máquinas <span class="help" onclick="abrirAjuda(&#39;preco_ociosidade&#39;)">?</span></td><td class="r">'+_precoFmt((gN.ociosPct||0)*100)+'%</td><td class="r">'+_precoFmt((gS.ociosPct||0)*100)+'%</td></tr>';
     h+='<tr><td>Lucro efetivo</td><td class="r">'+_precoFmt(gN.lucroEf*100)+'%</td><td class="r">'+_precoFmt(gS.lucroEf*100)+'%</td></tr>';
     h+='<tr style="border-top:2px solid var(--line)"><td><b>Preço mínimo</b></td><td class="r"><b style="color:#4a9">R$ '+_precoFmt(gN.preco)+'</b></td><td class="r"><b>R$ '+_precoFmt(gS.preco)+'</b></td></tr>';
     h+='</tbody></table>';
@@ -9001,6 +9034,7 @@ function _precoRenderDetalhe(c){
     h+=linha('(−) Custo',m=>dim('R$ '+_precoFmt(m.custo)));
     h+=linha('(−) PIS/Cofins + ICMS',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.impVenda):'—'));
     h+=linha('(−) Admin',m=>dim('R$ '+_precoFmt(m.admin)));
+    h+=linha('(−) Ociosidade máquinas <span class="help" onclick="abrirAjuda(&#39;preco_ociosidade&#39;)">?</span>',m=>dim('R$ '+_precoFmt(m.ocios||0)));
     h+=linha('(−) IRPJ + CSLL',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.irpjCsll):'—'));
     h+=linha('Lucro líquido',m=>'<td class="r"><b style="color:'+corM(m.lucroLiq)+'">R$ '+_precoFmt(m.lucroLiq)+'</b></td>',' style="border-top:2px solid var(--line)"',true);
     h+=linha('Margem líquida',m=>'<td class="r"><b style="color:'+corM(m.margemLiq)+'">'+_precoFmt(m.margemLiq)+'%</b></td>','',true);
