@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v161</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v162</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -2634,7 +2634,7 @@ function _maqRegistrarAjudas(){
   if(!window.AJUDAS_ALL) window.AJUDAS_ALL={};
   Object.assign(window.AJUDAS_ALL, {
   preco_final:{t:'Preço Final', c:'<p>Junta todos os custos de cada produto — <b>matéria-prima + mão de obra + máquina + molde + frete-base</b> — e calcula o <b>preço mínimo</b> pra não ter prejuízo, usando a fórmula de <i>gross-up</i>:</p><p style="font-family:monospace;font-size:.8rem;background:var(--surf2);padding:8px;border-radius:6px">Preço = Custo ÷ (1 − PIS/Cofins − ICMS − Admin − Lucro/(1−IRPJ−CSLL))</p><p><b>Com nota</b> aplica ICMS, PIS/Cofins, IRPJ e CSLL. <b>Sem nota</b> tira esses impostos (preço menor). IRPJ (25%) e CSLL (9%) incidem sobre o lucro — por isso o lucro efetivo é maior que o lucro-alvo. Admin vem do módulo Admin (média móvel sobre o faturamento).</p><p>Digite seu <b>preço de tabela atual</b> em cada produto pra ver a margem real e se você está vendendo abaixo do mínimo (⚠).</p>'},
-  maq_resumo:{t:'Custo de máquina por setor', c:'<p>Cada máquina tem um custo mensal formado por 4 partes: <b>energia</b>, <b>depreciação</b>, <b>gastos diretos</b> e <b>gastos gerais</b>.</p><p>Esse total é dividido pela produção do setor (em toneladas) para dar o <b>custo por tonelada</b> — que depois entra no preço de cada peça conforme o peso dela.</p><p>A produção usada é a <b>MÉDIA da produção real</b> lançada na M.O. (como a máquina faz um produto por vez, não somamos capacidades em paralelo). Quanto mais meses lançados, mais estável fica a média. Setor sem produção lançada não calcula custo/tonelada até você cadastrar.</p>'},
+  maq_resumo:{t:'Custo de máquina por setor', c:'<p>Cada máquina tem um custo mensal formado por 4 partes: <b>energia</b>, <b>depreciação</b>, <b>gastos diretos</b> e <b>gastos gerais</b>.</p><p>Esse total é dividido pela produção do setor (em toneladas) para dar o <b>custo por tonelada</b> — que depois entra no preço de cada peça conforme o peso dela.</p><p>O custo/tonelada que vai pro preço é o <b>na capacidade</b>: pegamos as toneladas por dia que a máquina faz quando roda (da produção real, então respeita um produto por vez e o seu mix) e multiplicamos pelos dias úteis do mês. Assim o produto não paga os dias em que a máquina ficou parada.</p><p>O consumo de energia acompanha a produção; demanda, depreciação, gastos diretos e gerais são fixos e se diluem na capacidade. O que sobra é o <b>custo de ociosidade</b>: custo real da fábrica, acompanhado à parte, fora do preço da peça.</p><p>A energia das <b>centrais</b> é repassada só às máquinas que cada central atende, por KG.</p>'},
   maq_energia:{t:'Energia', c:'<p>A conta de luz é dividida entre os setores em duas partes:</p><p><b>Demanda</b> (a parte fixa que você paga pela potência contratada) é rateada pela <b>potência instalada</b> de cada máquina.</p><p><b>Consumo</b> (a energia efetivamente usada) é rateado por <b>potência × horas</b> de operação.</p><p>Informe a conta média paga, o % que é demanda, e a potência (kW) e horas/mês de cada máquina.</p>'},
   maq_deprec:{t:'Depreciação', c:'<p>É a reserva mensal para repor a máquina no futuro. Mesmo uma máquina velha e quitada continua depreciando pelo <b>valor de reposição</b> — assim você junta o dinheiro para trocá-la quando precisar.</p><p><b>Valor fixo:</b> você informa direto o R$/mês.</p><p><b>Por reposição:</b> informe quanto custaria repor a máquina hoje e a vida útil em anos; o app calcula o R$/mês (reposição ÷ vida ÷ 12).</p><p>As empilhadeiras servem todas as máquinas, então são rateadas por KG entre todas. Cada central é rateada por KG só entre as máquinas que ela abastece (a lista vem da aba Mão de obra → "esta central abastece quais máquinas").</p>'},
   maq_diretos:{t:'Gastos diretos', c:'<p>Gastos específicos de uma máquina: correias, discos, reparos daquele equipamento.</p><p>Lance cada gasto com a <b>data</b> em que aconteceu. O app faz a <b>média móvel de 6 meses</b> (a partir de agosto/2026) — assim uma compra grande feita uma vez não estoura o custo de um único mês, ela se dilui.</p><p>Você pode lançar à mão ou <b>importar da planilha</b> (aba Importar). Os dois convivem.</p><p><b>Moldes de prensa têm aba própria</b> (Moldes), porque se diluem por peça, não por mês.</p>'},
@@ -2853,6 +2853,15 @@ function kgSetorMaq(s){
   return 0;
 }
 function tonSetorMaq(s){ return kgSetorMaq(s)/1000; }
+// v162: dias úteis do mês (M.O.) — base da capacidade normal
+function _maqDiasUteis(){ const MO=window.__moD; return (MO&&parseFloat(MO.diasIdeal))||22; }
+// v162: CAPACIDADE do setor (t/mês) = toneladas por dia rodado (da produção real, já respeita
+// "um produto por vez" e o mix real) × dias úteis. Só os dias parados saem da conta.
+function tonCapSetorMaq(s){
+  const ton=tonSetorMaq(s), dias=_maqDiasSetor(s), du=_maqDiasUteis();
+  if(!(ton>0) || !(dias>0) || dias>=du) return ton;
+  return ton/dias*du;
+}
 // quantos meses distintos têm produção lançada neste setor (para aviso na tela)
 function _maqMesesComProd(s){
   const MO = window.__moD;
@@ -2926,10 +2935,11 @@ function ggParaSetorMaq(setor){
 // SEM produção real lançada → 0 (a máquina não rodou, então não paga energia/demanda).
 function _maqDiasSetor(s){
   const MO = window.__moD;
-  if(!MO || !MO.prodReal || !MO.prodReal[s]) return 0;
-  // junta todos os dias (de todos os produtos do setor), agrupados por mês
+  if(!MO || !MO.prodReal) return 0;
+  // v162: central não tem produção própria — roda nos dias em que roda alguma máquina que ela atende
+  const fontes = _maqEhCentral(s) ? _maqCentralAtende(s) : [s];
   const diasPorMes = {}; // {'2026-08': Set(dias)}
-  const prods = MO.prodReal[s];
+  fontes.forEach(fs=>{ const prods = MO.prodReal[fs]; if(!prods) return;
   Object.keys(prods).forEach(prod=>{
     _maqArr(prods[prod]).forEach(l=>{
       const dias = Array.isArray(l && l.dias) ? l.dias : (l && l.data ? [l.data] : []);
@@ -2940,6 +2950,7 @@ function _maqDiasSetor(s){
         diasPorMes[mes].add(d);
       });
     });
+  });
   });
   const meses = Object.keys(diasPorMes);
   if(!meses.length) return 0;
@@ -2984,9 +2995,34 @@ function calcMaq(){
     const dep=deprecSetor(s)+depEmp+depCentrais;
     const dir=diretoSetorMaq(s);
     const ger=ggParaSetorMaq(s);
-    const total=energia+dep+dir+ger;
-    const ton=tonSetorMaq(s);
-    res[s]={energia,eConsumo,eDemanda,deprec:dep,diretos:dir,gerais:ger,total,porTon: ton>0?total/ton:0, ton, horas:horasDe[s]};
+    res[s]={energia,eConsumo,eDemanda,deprec:dep,diretos:dir,gerais:ger, horas:horasDe[s], eCentral:0};
+  });
+  // v162: energia das CENTRAIS vai para as máquinas que cada uma atende, por KG real
+  // (antes a central ficava com 0 h e a energia dela era absorvida por todas as máquinas por kWh)
+  const PROD=SET.filter(s=>!_maqEhCentral(s));
+  SET.filter(_maqEhCentral).forEach(c=>{
+    const rc=res[c]; if(!rc || !(rc.energia>0)) return;
+    let alvo=_maqCentralAtende(c).filter(m=>res[m]);
+    if(!alvo.length) alvo=PROD; // central sem máquinas marcadas: reparte entre todas
+    const kgs={}; let kgTot=0; alvo.forEach(m=>{ kgs[m]=kgSetorMaq(m)||0; kgTot+=kgs[m]; });
+    alvo.forEach(m=>{
+      const f = kgTot>0 ? kgs[m]/kgTot : 1/alvo.length;
+      res[m].eConsumo+=rc.eConsumo*f; res[m].eDemanda+=rc.eDemanda*f; res[m].energia+=rc.energia*f; res[m].eCentral+=rc.energia*f;
+    });
+    rc.eConsumo=0; rc.eDemanda=0; rc.energia=0;
+  });
+  // v162: custo por tonelada NA CAPACIDADE (vai pro preço) × custo REAL (com ociosidade)
+  // consumo de energia acompanha a produção; demanda, depreciação, diretos e gerais são fixos
+  // e se diluem na capacidade. A diferença é o custo de ociosidade (fica na fábrica, não na peça).
+  SET.forEach(s=>{
+    const r=res[s];
+    r.total=r.energia+r.deprec+r.diretos+r.gerais;
+    r.ton=tonSetorMaq(s); r.tonCap=tonCapSetorMaq(s); r.dias=_maqDiasSetor(s); r.diasUteis=_maqDiasUteis();
+    const fixo=r.total-r.eConsumo;
+    const custoCap = r.tonCap>0 ? r.eConsumo + fixo*(r.ton/r.tonCap) : r.total;
+    r.ociosidade = Math.max(0, r.total-custoCap);
+    r.porTonReal = r.ton>0 ? r.total/r.ton : 0;
+    r.porTon     = r.ton>0 ? custoCap/r.ton : 0;
   });
   return res;
 }
@@ -3429,7 +3465,7 @@ function _moldeVidaLabel(id){
 function _maqAbaResumo(box, res){
   const SET=_maqSet().filter(s=>!_maqEhCentral(s));
   let h='<div class="maq-head"><div class="maq-head-t">Resumo por máquina</div><span class="help" onclick="abrirAjuda(\'maq_resumo\')">?</span></div>';
-  h+='<div class="maq-head-sub">A produção é a MÉDIA da produção real lançada na M.O. (a máquina faz um produto por vez). O custo/tonelada só aparece quando há produção lançada.</div>';
+  h+='<div class="maq-head-sub">O custo/tonelada em destaque é o <b>na capacidade</b> (o que vai pro preço): toneladas por dia rodado × dias úteis. Os dias parados viram <b>custo de ociosidade</b>, mostrado à parte.</div>';
   SET.forEach(s=>{
     const r=res[s]||{};
     const nMeses=_maqMesesComProd(s);
@@ -3446,6 +3482,13 @@ function _maqAbaResumo(box, res){
     h+='</div>';
     h+='<div class="maq-card-rod"><div><span>Total/mês</span><b>R$ '+_maqFmt(r.total||0)+'</b></div>';
     h+='<div><span>Produção real (média'+(nMeses>0?' de '+nMeses+' '+(nMeses===1?'mês':'meses'):'')+')</span><b>'+_maqNum(r.ton||0)+' t</b></div></div>';
+    if(!semProd){
+      const dd=(r.dias||0).toFixed(1).replace('.',',');
+      h+='<div class="maq-card-rod" style="border-top:1px solid var(--line,#333)"><div><span>Capacidade ('+dd+' de '+(r.diasUteis||22)+' dias rodados)</span><b>'+_maqNum(r.tonCap||0)+' t</b></div>';
+      h+='<div><span>Custo real (com ociosidade)</span><b>R$ '+_maqFmt(r.porTonReal||0)+'/t</b></div></div>';
+      h+='<div class="maq-card-rod"><div><span>Ociosidade (fica na fábrica)</span><b>R$ '+_maqFmt(r.ociosidade||0)+'/mês</b></div>';
+      h+='<div><span>Energia das centrais (já na energia)</span><b>R$ '+_maqFmt(r.eCentral||0)+'</b></div></div>';
+    }
     if(semProd) h+='<div class="maq-aviso">Sem produção lançada — cadastre a produção deste setor na aba M. obra (Produção real) para o custo/tonelada ser calculado.</div>';
     h+='</div>';
   });
