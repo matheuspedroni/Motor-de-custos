@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v164</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v165</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -2771,8 +2771,10 @@ function deprecCentraisTotal(){ return _maqCentrais().reduce((t,c)=>t+deprecUmaC
 // valor R$/mês de UMA empilhadeira (valor fixo OU reposição/vida)
 function deprecUmaEmp(e){
   if(!e) return 0;
-  if(e.modo==='reposicao' || (e.repo>0 && e.vida>0)){ return (e.repo>0&&e.vida>0)? e.repo/(e.vida*12) : (e.val||0); }
-  return e.val||0;
+  // v165: respeita o modo escolhido na tela (antes, se sobrasse reposição/vida antigos, usava reposição mesmo em "Valor fixo")
+  const modo=e.modo||((e.repo>0||e.vida>0)?'reposicao':'planilha');
+  if(modo==='reposicao') return (e.repo>0&&e.vida>0)? e.repo/(e.vida*12) : 0;
+  return parseFloat(e.val)||0;
 }
 // custo do FROTA (combustível+manutenção, média de 5 meses) de uma empilhadeira, pelo NOME
 function custoFrotaEmp(e){
@@ -6831,8 +6833,9 @@ function salvarSecaoFrete(sec){
 // ---------- CÁLCULO ----------
 function freteDeprecCaminhao(c){
   if(!c) return 0;
-  if(c.modo==='reposicao' || (c.repo>0 && c.vida>0)){ return (c.repo>0&&c.vida>0)? c.repo/(c.vida*12) : (c.val||0); }
-  return c.val||0;
+  // v165: respeita o modo da tela (a tela mostra "valor fixo" sempre que modo != reposição)
+  if(c.modo==='reposicao') return (c.repo>0&&c.vida>0)? c.repo/(c.vida*12) : 0;
+  return parseFloat(c.val)||0;
 }
 function freteFrotaCaminhao(c){
   if(!c||!c.placa) return 0;
