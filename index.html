@@ -938,7 +938,7 @@ main{padding:16px;max-width:680px;margin:0 auto}
   <div class="app-header">
     <div class="ah-mark">🏗️</div>
     <div class="ah-title">
-      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v163</span></div>
+      <div class="t">Motor de Custos <span style="font-size:.55rem;background:var(--rebar);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;vertical-align:middle;margin-left:4px">v164</span></div>
       <div class="s"><span class="sync-dot" id="sync-dot"></span><span id="sync-txt">Sincronizado na nuvem</span></div>
     </div>
     <div class="ah-user">
@@ -2641,6 +2641,7 @@ function _maqRegistrarAjudas(){
   maq_ociosidade:{t:'Ociosidade', c:'<p>É o custo fixo da máquina nos dias em que ela <b>ficou parada</b>: depreciação, demanda, gastos diretos e gerais que você paga mesmo sem produzir.</p><p><b>Não entra no preço da peça daquela máquina</b> (para o paver/tubo não ficar caro por causa dos dias parados).</p><p>Mas o dinheiro sai do caixa de qualquer jeito, então a <b>soma de todas as máquinas</b> vira um <b>% do faturamento</b> e entra no Preço Final de todos os produtos, igual ao Admin. É assim que empresas grandes fazem: custo do produto na capacidade + capacidade ociosa como custo do período, coberta pelo markup.</p><p><b>Mão de obra NÃO entra aqui.</b> Quem roda entre setores deve estar como “rateio” na M.O., com o % de tempo em cada setor — aí o custo dessa pessoa se dilui na outra produção.</p><p>Ociosidade que se repete todo mês (estrutural) é sinal para decidir sobre a máquina (vender mais para ela ou desativar), não para mexer no preço.</p>'},
   maq_energia_central:{t:'Energia das centrais', c:'<p>Parte da energia deste setor que veio das <b>centrais dosadoras</b> que o atendem (rateada por KG entre as máquinas marcadas em “abastece quais máquinas?” na M.O.).</p><p>Já está somada na Energia total do card — é só informativo.</p><p>Central sem máquina marcada reparte a energia entre todas as máquinas.</p>'},
   maq_ocios_total:{t:'Ociosidade total da fábrica', c:'<p>Soma da ociosidade de todas as máquinas, em R$/mês, e quanto ela representa do <b>faturamento médio</b> (o mesmo faturamento que o Admin usa).</p><p>Esse <b>%</b> entra no Preço Final de todos os produtos, como o Admin.</p><p>Se o faturamento ainda não foi lançado no Admin, o % fica 0 e a ociosidade não entra no preço.</p>'},
+  preco_2027:{t:'Reforma Tributária — regra 2027',c:'<p>A partir de <b>1º/01/2027</b> o PIS/Cofins acaba e entram a <b>CBS (10,4%)</b> e o <b>IBS (0,1%)</b> — total 10,5%. O ICMS continua igual (7% / 12%) até 2028.</p><p><b>Por fora:</b> a CBS/IBS não fica escondida no preço como o PIS/Cofins. Você tem o <b>preço do produto</b> e a CBS vem <b>destacada na nota, somada por cima</b>. Por isso a tabela 2027 é separada: o preço com nota que você digita é <b>sem a CBS</b>.</p><p><b>Base:</b> CBS = (preço − ICMS) × 10,5%. Se a CBS entra na base do ICMS (o RS entende que sim — Parecer 26.253/2026), o ICMS fica um pouco maior: ele é calculado sobre o total da nota.</p><p><b>Não é custo nem receita:</b> a CBS que você cobra do cliente você abate da CBS paga nas compras (crédito) e recolhe a diferença. Por isso ela não entra na margem.</p><p><b>Compras em 2027:</b> no % de crédito de cada material use (ICMS + CBS + IBS da nota) ÷ total da nota.</p><p>O botão <b>“Preencher preços 2027”</b> converte o seu preço 2026 no preço 2027 que deixa o <b>mesmo lucro</b>. Depois arredonde como quiser.</p><p style="font-size:.75rem;color:var(--txt3)">Confirme alíquotas e créditos com o contador.</p>'},
   preco_ociosidade:{t:'Ociosidade das máquinas no preço', c:'<p>É o custo das máquinas paradas (soma da ociosidade de todas, aba Máquina → Resumo) ÷ o faturamento médio.</p><p>Entra no preço de <b>todos</b> os produtos como um % sobre a venda, igual ao Admin — com e sem nota.</p><p>Assim o preço cobre esse custo que existe de verdade, mas sem jogá-lo só no produto da máquina que ficou parada.</p><p>O R$/t de máquina de cada peça já é calculado <b>na capacidade</b>, então não há cobrança dupla.</p>'},
   maq_deprec:{t:'Depreciação', c:'<p>É a reserva mensal para repor a máquina no futuro. Mesmo uma máquina velha e quitada continua depreciando pelo <b>valor de reposição</b> — assim você junta o dinheiro para trocá-la quando precisar.</p><p><b>Valor fixo:</b> você informa direto o R$/mês.</p><p><b>Por reposição:</b> informe quanto custaria repor a máquina hoje e a vida útil em anos; o app calcula o R$/mês (reposição ÷ vida ÷ 12).</p><p>As empilhadeiras servem todas as máquinas, então são rateadas por KG entre todas. Cada central é rateada por KG só entre as máquinas que ela abastece (a lista vem da aba Mão de obra → "esta central abastece quais máquinas").</p>'},
   maq_diretos:{t:'Gastos diretos', c:'<p>Gastos específicos de uma máquina: correias, discos, reparos daquele equipamento.</p><p>Lance cada gasto com a <b>data</b> em que aconteceu. O app faz a <b>média móvel de 6 meses</b> (a partir de agosto/2026) — assim uma compra grande feita uma vez não estoura o custo de um único mês, ela se dilui.</p><p>Você pode lançar à mão ou <b>importar da planilha</b> (aba Importar). Os dois convivem.</p><p><b>Moldes de prensa têm aba própria</b> (Moldes), porque se diluem por peça, não por mês.</p>'},
@@ -4114,6 +4115,7 @@ const AJUDAS={
   precocompra:{t:'Preço de compra',c:`<p>Quanto você paga pelo material na unidade de compra (saco, tonelada, metro). O app converte pra unidade de uso (kg, ml) usando o divisor.</p>`},
   credito:{t:'Crédito de imposto',c:`<p>No Lucro Real, você recupera parte do imposto pago na compra de insumos com nota. Esse crédito <b>reduz o custo</b> do material.</p>
     <p>• Cimento e aditivo: 21,25%<br>• Areia natural: 26,25%<br>• Agregados (permuta): 0%</p>
+    <p><b>A partir de 2027</b> (Reforma Tributária): o PIS/Cofins some da nota do fornecedor e entra a CBS/IBS destacada. O crédito passa a ser <b>(ICMS + CBS + IBS da nota) ÷ total da nota</b>. Ex.: nota de R$ 110 com ICMS R$ 13 e CBS/IBS R$ 9 → crédito = (13 + 9) ÷ 110 = 20%.</p>
     <div class="ex">Cimento a R$ 826 com 21,25% de crédito custa, na prática, R$ 650 — porque você recupera o imposto.</div>`},
   divisor:{t:'Divisor',c:`<p>Converte a unidade de <b>compra</b> pra unidade de <b>uso</b>.</p>
     <div class="ex">Cimento comprado por saco de 50 kg, mas usado por kg → divisor 50. Um saco de R$ 32,50 vira R$ 0,65/kg.</div>`},
@@ -8072,9 +8074,27 @@ const PRECO_DEFAULT = {
     icmsBlocos: 7,   // % blocos/canaletas
     icmsOutros: 12,  // % demais
     irpj: 25,        // % IRPJ sobre o lucro (15% + 10% adicional, Lucro Real acima de R$20mil/mês)
-    csll: 9          // % CSLL sobre o lucro
+    csll: 9,         // % CSLL sobre o lucro
+    // v164: Reforma Tributária — regra 2027 (CBS/IBS por fora no lugar do PIS/Cofins)
+    regime: '2026',  // '2026' = PIS/Cofins por dentro | '2027' = CBS + IBS por fora
+    cbs: 10.4,       // % CBS 2027 (referência 10,5% − 0,1 pt — Res. Senado 61/2026)
+    ibs: 0.1,        // % IBS 2027 (0,05 estadual + 0,05 municipal)
+    cbsBaseIcms: true // CBS/IBS entra na base do ICMS (entendimento RS — Parecer 26.253/2026)
   }
 };
+
+// ---- v164: REFORMA TRIBUTÁRIA (2027) ----
+// 2027: PIS/Cofins extintos; CBS + IBS cobrados POR FORA (destacados na nota, somados ao preço).
+// A base da CBS/IBS = preço do produto − ICMS (o ICMS não entra na base da CBS — LC 214 art.12 §2).
+// O ICMS continua POR DENTRO. Se a CBS/IBS entra na base do ICMS (RS diz que sim), o ICMS efetivo
+// sobre o preço do produto (V) vira e = i(1+r)/(1+i·r). Sem isso, e = i.
+//   ICMS = e·V ; CBS+IBS = r·(1−e)·V ; total da nota = V + CBS+IBS
+// A CBS/IBS não é receita nem custo da empresa (passa direto: cobra do cliente, abate o crédito das compras).
+function _preco27(){ return !!(DPreco && DPreco.params && String(DPreco.params.regime)==='2027'); }
+function _precoCbsFrac(){ const P=(DPreco&&DPreco.params)||{}; return ((parseFloat(P.cbs)||0)+(parseFloat(P.ibs)||0))/100; }
+function _precoIcmsEf(i){ const r=_precoCbsFrac(); return (DPreco.params.cbsBaseIcms!==false) ? i*(1+r)/(1+i*r) : i; }
+// CBS+IBS (R$) destacada na nota para um preço de produto V (sem CBS), com a parte tributável vt
+function _precoCbsValor(vt, icmsNominal){ return _precoCbsFrac()*(1-_precoIcmsEf(icmsNominal))*Math.max(0,vt); }
 
 function _precoId(p){ return 'p'+(p.id!=null?String(p.id):p.nome); }
 
@@ -8414,10 +8434,12 @@ function precoGrossUp(custo, prod, comNota){
   const ir=((P.irpj||0)+(P.csll||0))/100; // IRPJ + CSLL incidem juntos sobre o lucro
   const adminPct=_precoAdminFrac();
   const ociosPct=_precoOciosFrac(); // v163: ociosidade das máquinas, % do faturamento
-  let pis=0, icms=0, irEf=lucro/(1-ir);
+  let pis=0, icms=0, irEf=lucro/(1-ir), icmsNom=0, cbsPct=0;
+  const r27=comNota && _preco27();
   if(comNota){
-    pis=(P.pisCofins||0)/100;
-    icms=_precoIcmsCat(prod);
+    icmsNom=_precoIcmsCat(prod);
+    if(r27){ icms=_precoIcmsEf(icmsNom); cbsPct=_precoCbsFrac(); } // v164: sem PIS/Cofins; CBS por fora
+    else { pis=(P.pisCofins||0)/100; icms=icmsNom; }
   } else {
     // sem nota: sem ICMS e sem PIS/Cofins; lucro sem gross-up de IR (não há IR sobre o que não tem nota)
     irEf=lucro;
@@ -8428,7 +8450,10 @@ function precoGrossUp(custo, prod, comNota){
   const custoTribut=Math.max(0, custo - moArm);
   const denom = 1 - pis - icms - adminPct - ociosPct - irEf;
   if(denom<=0) return { preco:0, erro:'A soma de impostos + admin + ociosidade + lucro passou de 100% — impossível precificar.' };
-  return { preco: custoTribut/denom + moArm, denom, pis, icms, adminPct, ociosPct, lucroEf:irEf, moArmacao:moArm };
+  const vt=custoTribut/denom;
+  const cbsVal = r27 ? _precoCbsValor(vt, icmsNom) : 0;
+  return { preco: vt + moArm, denom, pis, icms, icmsNom, adminPct, ociosPct, lucroEf:irEf, moArmacao:moArm,
+           r27, cbsPct, cbsVal, totalNota: vt + moArm + cbsVal };
 }
 
 // MARGEM a partir do PREÇO DE VENDA (o inverso do gross-up):
@@ -8442,8 +8467,9 @@ function _precoMargemDePreco(custo, prod, precoVenda, comNota){
   const ir=((P.irpj||0)+(P.csll||0))/100;
   const adminPct=_precoAdminFrac();
   const ociosPct=_precoOciosFrac(); // v163
-  let pis=0, icms=0;
-  if(comNota){ pis=(P.pisCofins||0)/100; icms=_precoIcmsCat(prod); }
+  let pis=0, icms=0, icmsNom=0;
+  const r27=comNota && _preco27(); // v164: preço digitado = preço do produto SEM a CBS/IBS
+  if(comNota){ icmsNom=_precoIcmsCat(prod); if(r27){ icms=_precoIcmsEf(icmsNom); } else { pis=(P.pisCofins||0)/100; icms=icmsNom; } }
   // impostos sobre a venda + admin (todos % sobre o preço de venda) + custo
   // M.O. de armação (paga por fora): não sofre imposto na venda. PIS/Cofins/ICMS incidem só
   // sobre (preço − moArmacao); e a M.O. armação não gera lucro tributável de IRPJ/CSLL.
@@ -8456,8 +8482,10 @@ function _precoMargemDePreco(custo, prod, precoVenda, comNota){
   // IRPJ/CSLL incidem sobre o lucro, e só quando há nota (sem nota não tem base tributável)
   const irpjCsll = comNota ? Math.max(0, lucroBruto)*ir : 0;
   const lucroLiq = lucroBruto - irpjCsll;
+  const cbsVal = r27 ? _precoCbsValor(baseTribut, icmsNom) : 0;
   return {
     preco, custo, impVenda, admin, ocios, ociosPct, lucroBruto, irpjCsll, lucroLiq, moArmacao:moArm,
+    r27, cbsVal, totalNota: preco + cbsVal, icmsNom,
     margemLiq: preco>0 ? lucroLiq/preco*100 : 0,
     margemBruta: preco>0 ? lucroBruto/preco*100 : 0,
     pis, icms, adminPct, ir
@@ -8593,6 +8621,7 @@ function _precoGarantirDados(){
   if(!DPreco.tabela) DPreco.tabela={};
   if(!DPreco.precos2 || typeof DPreco.precos2!=='object' || Array.isArray(DPreco.precos2)) DPreco.precos2={}; // { prodId:{sn, cnr, snr} }
   if(!DPreco.params) DPreco.params=JSON.parse(JSON.stringify(PRECO_DEFAULT.params));
+  Object.keys(PRECO_DEFAULT.params).forEach(k=>{ if(DPreco.params[k]==null) DPreco.params[k]=PRECO_DEFAULT.params[k]; }); // v164
   if(DPreco.lucro==null) DPreco.lucro=PRECO_DEFAULT.lucro;
   if(!DPreco.historico) DPreco.historico={}; // { 'YYYY-MM': { prodId:{nome,custo,preco,margemN,margemS,lucroN,lucroS} } }
 }
@@ -8643,7 +8672,7 @@ function _precoTirarFotoMes(forcar){
     const aco={}; Object.keys(D.precosAco||{}).forEach(k=>aco[k]=r4(D.precosAco[k]));
     const emb={}; Object.keys(D.precosEmb||{}).forEach(k=>emb[k]=r4(D.precosEmb[k]));
     let cv=null; try{ if(typeof freteCustoViagem==='function') cv=r4(freteCustoViagem()); }catch(e){}
-    foto.__drv={ data:new Date().toISOString().slice(0,10), mat, aco, emb, cv, adm:r4(_precoAdminFrac()), oc:r4(_precoOciosFrac()) };
+    foto.__drv={ data:new Date().toISOString().slice(0,10), mat, aco, emb, cv, adm:r4(_precoAdminFrac()), oc:r4(_precoOciosFrac()), reg:(_preco27()?'2027':'2026') };
   }catch(e){ foto.__drv={ data:new Date().toISOString().slice(0,10) }; }
   DPreco.historico[mes]=foto;
   salvarSecaoPreco('historico');
@@ -8658,11 +8687,42 @@ function _precoTirarFotoMes(forcar){
 function _precoPrecos(id){
   const x=((DPreco&&DPreco.precos2)||{})[id]||{};
   const n=v=>{ const f=parseFloat(v); return (isNaN(f)||f<=0)?0:f; };
+  if(_preco27()) return { cn:n(x.cn27), sn:n(x.sn), cnr:n(x.cnr27), snr:n(x.snr) }; // v164: tabela 2027 (sem CBS)
   return { cn:n(((DPreco&&DPreco.tabela)||{})[id]), sn:n(x.sn), cnr:n(x.cnr), snr:n(x.snr) };
+}
+// v164: preços 2026 (sempre, independente da regra ativa) — usados na conversão 2026→2027
+function _precoPrecos26(id){
+  const x=((DPreco&&DPreco.precos2)||{})[id]||{};
+  const n=v=>{ const f=parseFloat(v); return (isNaN(f)||f<=0)?0:f; };
+  return { cn:n(((DPreco&&DPreco.tabela)||{})[id]), cnr:n(x.cnr) };
+}
+// v164: converte um preço com nota 2026 (PIS/Cofins por dentro) no preço do produto 2027 (sem CBS)
+// que deixa o MESMO lucro (antes e depois do IR). Igualando os lucros brutos:
+//   V = [P·(1−pis−i−a−o) + (pis+i−e)·m] / (1−e−a−o)   (m = M.O. armação, fora do imposto)
+function _precoConverte26p27(p, preco26){
+  const P=DPreco.params; const pis=(P.pisCofins||0)/100; const i=_precoIcmsCat(p); const e=_precoIcmsEf(i);
+  const ao=_precoAdminFrac()+_precoOciosFrac(); const m=_precoMoArmacao(p);
+  const d=1-e-ao; if(!(preco26>0) || d<=0) return 0;
+  return Math.round(((preco26*(1-pis-i-ao)+(pis+i-e)*m)/d)*100)/100;
+}
+// preenche os preços 2027 vazios a partir dos de 2026 (não mexe nos que você já digitou)
+function _precoGerarTabela27(sobrescrever){
+  _precoGarantirDados(); let n=0;
+  _precoProdutos().forEach(p=>{
+    const id=_precoId(p); const p26=_precoPrecos26(id);
+    const o=Object.assign({}, DPreco.precos2[id]||{});
+    [['cn','cn27'],['cnr','cnr27']].forEach(([k26,k27])=>{
+      if(!(p26[k26]>0)) return; if(o[k27]>0 && !sobrescrever) return;
+      const v=_precoConverte26p27(p, p26[k26]); if(v>0){ o[k27]=v; n++; }
+    });
+    if(Object.keys(o).length) DPreco.precos2[id]=o;
+  });
+  salvarSecaoPreco('precos2'); return n;
 }
 function _precoSetPreco(id, k, v){
   _precoGarantirDados();
   const f=parseFloat(v); const vazio=(isNaN(f)||f<=0);
+  if(_preco27() && (k==='cn'||k==='cnr')) k=k+'27'; // v164: em 2027 grava na tabela 2027
   if(k==='cn'){ if(vazio) delete DPreco.tabela[id]; else DPreco.tabela[id]=f; salvarSecaoPreco('tabela'); return; }
   const o=Object.assign({}, DPreco.precos2[id]||{});
   if(vazio) delete o[k]; else o[k]=f;
@@ -8820,6 +8880,7 @@ function _precoJustifica(id, fA, fB){
     }
   }
   // --- o que mexeu na margem sem ser custo
+  if((dA.reg||'2026')!==(dB.reg||'2026')) itens.push('<b>Regra de impostos</b> '+(dA.reg||'2026')+' → '+(dB.reg||'2026')+(dB.reg==='2027'?' (sai PIS/Cofins, entra CBS/IBS por fora — o preço c/nota passa a ser SEM a CBS)':''));
   if((a.preco||0)!==(b.preco||0) && (a.preco>0||b.preco>0)) itens.push('Preço de venda c/nota R$ '+_precoFmt(a.preco||0)+' → R$ '+_precoFmt(b.preco||0));
   if((a.precoSN||0)!==(b.precoSN||0) && (a.precoSN>0||b.precoSN>0)) itens.push('Preço de venda s/nota R$ '+_precoFmt(a.precoSN||0)+' → R$ '+_precoFmt(b.precoSN||0));
   if(dA.adm!=null && dB.adm!=null && Math.abs(dB.adm-dA.adm)>=0.0001) itens.push('Admin '+_precoFmt(dA.adm*100)+'% → '+_precoFmt(dB.adm*100)+'% (afeta a margem)');
@@ -8884,7 +8945,20 @@ function renderPreco(){
   // painel de parâmetros
   h+='<div class="maq-card"><div class="maq-card-cab"><span class="maq-card-nome">Parâmetros</span></div><div style="padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px">';
   h+='<div class="maq-field"><label>Lucro-alvo (%) — só p/ o preço sugerido</label><input id="preco-lucro" type="number" step="0.5" value="'+(DPreco.lucro||0)+'"></div>';
-  h+='<div class="maq-field"><label>PIS/Cofins (%)</label><input id="preco-pis" type="number" step="0.01" value="'+(DPreco.params.pisCofins||0)+'"></div>';
+  // v164: regra de impostos 2026 × 2027
+  const _r27=_preco27();
+  const _rb=(v,t)=>'<button class="preco-reg" data-reg="'+v+'" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);cursor:pointer;font-weight:700;font-size:.8rem;background:'+((_r27?'2027':'2026')===v?'var(--rebar)':'var(--surf2)')+';color:'+((_r27?'2027':'2026')===v?'#fff':'var(--txt3)')+'">'+((_r27?'2027':'2026')===v?'✓ ':'')+t+'</button>';
+  h+='<div style="grid-column:1/-1"><div style="font-size:.72rem;color:var(--txt3);margin-bottom:4px">Regra de impostos <span class="help" onclick="abrirAjuda(&#39;preco_2027&#39;)">?</span></div><div style="display:flex;gap:8px">'+_rb('2026','2026 · PIS/Cofins')+_rb('2027','2027 · CBS + IBS')+'</div></div>';
+  if(!_r27){
+    h+='<div class="maq-field"><label>PIS/Cofins (%)</label><input id="preco-pis" type="number" step="0.01" value="'+(DPreco.params.pisCofins||0)+'"></div>';
+  } else {
+    h+='<div class="maq-field"><label>CBS (%) — por fora</label><input id="preco-cbs" type="number" step="0.01" value="'+(DPreco.params.cbs||0)+'"></div>';
+    h+='<div class="maq-field"><label>IBS (%) — por fora</label><input id="preco-ibs" type="number" step="0.01" value="'+(DPreco.params.ibs||0)+'"></div>';
+    h+='<label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.78rem;cursor:pointer"><input id="preco-cbsicms" type="checkbox"'+(DPreco.params.cbsBaseIcms!==false?' checked':'')+'> CBS/IBS entra na base do ICMS <span style="color:var(--txt3)">(posição da Receita Estadual RS — Parecer 26.253/2026)</span></label>';
+    let _n27=0,_n26=0; prods.forEach(p=>{ const id=_precoId(p); if(_precoPrecos26(id).cn>0) _n26++; if(_precoPrecos(id).cn>0) _n27++; });
+    h+='<div class="maq-nota" style="grid-column:1/-1;font-size:.72rem">Na regra 2027 o <b>preço com nota que você digita é o do produto, SEM a CBS/IBS</b> — ela vai destacada na nota, somada por cima. A tabela 2027 é separada da de 2026 ('+_n27+' de '+_n26+' produtos com preço 2027).<br>'
+      +'<button id="preco-gerar27" style="margin-top:6px;padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surf2);color:var(--txt);cursor:pointer;font-size:.75rem">↻ Preencher preços 2027 vazios a partir dos de 2026 (mesmo lucro)</button></div>';
+  }
   h+='<div class="maq-field"><label>ICMS blocos/canaletas (%)</label><input id="preco-icmsb" type="number" step="0.5" value="'+(DPreco.params.icmsBlocos||0)+'"></div>';
   h+='<div class="maq-field"><label>ICMS demais (%)</label><input id="preco-icmso" type="number" step="0.5" value="'+(DPreco.params.icmsOutros||0)+'"></div>';
   h+='<div class="maq-field"><label>IRPJ sobre lucro (%)</label><input id="preco-irpj" type="number" step="0.5" value="'+(DPreco.params.irpj||0)+'"></div>';
@@ -8902,18 +8976,19 @@ function renderPreco(){
   const busca=(_precoBusca||'').toLowerCase();
   const lista=prods.filter(p=>!busca || (p.nome||'').toLowerCase().includes(busca));
   h+='<div class="maq-card" style="padding:0;overflow-x:auto"><table class="frete-tbl" style="min-width:560px"><thead><tr>';
-  h+='<th>Produto</th><th class="r">Custo</th><th class="r">Preço venda</th><th class="r">Margem c/nota</th><th class="r">Margem s/nota</th></tr></thead><tbody>';
+  h+='<th>Produto</th><th class="r">Custo</th><th class="r">'+(_preco27()?'Preço venda<br><span style="font-weight:400;font-size:.65rem">produto + CBS/IBS = nota</span>':'Preço venda')+'</th><th class="r">Margem c/nota</th><th class="r">Margem s/nota</th></tr></thead><tbody>';
   if(!lista.length){ h+='<tr><td colspan="5" style="text-align:center;color:var(--txt3);padding:16px">Nenhum produto. Abra a aba Material primeiro, ou ajuste a busca.</td></tr>'; }
   lista.forEach(p=>{
     const id=_precoId(p);
     const custo=precoCustoProduto(p).total;
     const _pp=_precoPrecos(id); const preco=_pp.cn, precoSN=_pp.sn;
     const corM=(v)=> v<0?'#e0603c':(v<8?'#e0a040':'#4a9');
-    let mNtxt='—', mStxt='—', mNcor='var(--txt3)', mScor='var(--txt3)', prejuizo=false;
+    let mNtxt='—', mStxt='—', mNcor='var(--txt3)', mScor='var(--txt3)', prejuizo=false, cbsTxt='';
     // margem % + valor R$ (lucro líquido por peça); cada uma com o SEU preço (com nota / sem nota)
     if(preco>0 && custo>0){
       const mN=_precoMargemDePreco(custo, p, preco, true);
       mNtxt='<b>'+_precoFmt(mN.margemLiq)+'%</b><br><span style="font-size:.68rem;font-weight:400">R$ '+_precoFmt(mN.lucroLiq)+'</span>'; mNcor=corM(mN.margemLiq);
+      if(mN.r27) cbsTxt='<br><span style="font-size:.66rem;color:var(--txt3)">+ R$ '+_precoFmt(mN.cbsVal)+' = R$ '+_precoFmt(mN.totalNota)+'</span>';
       prejuizo = mN.lucroLiq<0;
     }
     if(precoSN>0 && custo>0){
@@ -8923,7 +8998,7 @@ function renderPreco(){
     h+='<tr class="preco-lin" data-id="'+id+'" style="cursor:pointer'+(prejuizo?';background:rgba(224,96,60,.08)':'')+'">';
     h+='<td>'+(p.nome||id)+(fatorVendaM2(p.nome)?' <span style="font-size:.65rem;color:var(--txt3)">por m²</span>':'')+(prejuizo?' <span title="prejuízo com nota" style="color:#e0603c">⚠</span>':'')+'</td>';
     h+='<td class="r">R$ '+_precoFmt(custo)+'</td>';
-    h+='<td class="r">'+(preco>0?'R$ '+_precoFmt(preco):'<span style="color:var(--txt3)">—</span>')+'</td>';
+    h+='<td class="r">'+(preco>0?'R$ '+_precoFmt(preco)+cbsTxt:'<span style="color:var(--txt3)">—</span>')+'</td>';
     h+='<td class="r" style="color:'+mNcor+'">'+mNtxt+'</td>';
     h+='<td class="r" style="color:'+mScor+'">'+mStxt+'</td>';
     h+='</tr>';
@@ -8939,6 +9014,11 @@ function _precoBind(c){
   const upd=(id,campo,obj)=>{ const el=c.querySelector(id); if(el) el.oninput=()=>{ obj[campo]=parseFloat(el.value)||0; salvarSecaoPreco(); _precoReRenderLeve(); }; };
   upd('#preco-lucro','lucro',DPreco);
   upd('#preco-pis','pisCofins',DPreco.params);
+  upd('#preco-cbs','cbs',DPreco.params);
+  upd('#preco-ibs','ibs',DPreco.params);
+  const _ck=c.querySelector('#preco-cbsicms'); if(_ck) _ck.onchange=()=>{ DPreco.params.cbsBaseIcms=_ck.checked; salvarSecaoPreco(); renderPreco(); };
+  c.querySelectorAll('.preco-reg').forEach(b=>{ b.onclick=()=>{ DPreco.params.regime=b.dataset.reg; salvarSecaoPreco(); renderPreco(); }; });
+  const _g27=c.querySelector('#preco-gerar27'); if(_g27) _g27.onclick=()=>{ const n=_precoGerarTabela27(false); _g27.textContent='✓ '+n+' preços 2027 preenchidos'; setTimeout(renderPreco,900); };
   upd('#preco-icmsb','icmsBlocos',DPreco.params);
   upd('#preco-icmso','icmsOutros',DPreco.params);
   upd('#preco-irpj','irpj',DPreco.params);
@@ -8980,7 +9060,7 @@ function _precoRenderDetalhe(c){
   h+='<div class="maq-head"><div class="maq-head-t">'+(p.nome||id)+'</div></div>';
   const _catTrib=_precoCategoriaTributaria(p)||p.familia||'—';
   const _icmsP=(_precoIcmsCat(p)*100);
-  h+='<div class="maq-head-sub">Categoria: '+_catTrib+' · Peso: '+_precoFmt(p.pesoPeca||0)+' kg · ICMS '+_precoFmt(_icmsP)+'%</div>';
+  h+='<div class="maq-head-sub">Categoria: '+_catTrib+' · Peso: '+_precoFmt(p.pesoPeca||0)+' kg · ICMS '+_precoFmt(_icmsP)+'%'+(_preco27()?' · <b>regra 2027</b> (CBS/IBS por fora)':'')+'</div>';
   if(comp.fator>1) h+='<div class="maq-nota">📐 Vendido por <b>m²</b> ('+comp.fator+' peças por m²). A produção continua lançada por peça; aqui custo, preço mínimo, preço de venda e margem são <b>por m²</b>. Custo por peça: R$ '+_precoFmt(comp.porPeca)+'.</div>';
 
   // composição do custo
@@ -8998,12 +9078,20 @@ function _precoRenderDetalhe(c){
   if(gN.erro){ h+='<div class="maq-aviso" style="border:1px solid var(--line);border-radius:9px">'+gN.erro+'</div>'; }
   else {
     h+='<table class="frete-tbl"><thead><tr><th></th><th class="r">Com nota</th><th class="r">Sem nota</th></tr></thead><tbody>';
-    h+='<tr><td>PIS/Cofins</td><td class="r">'+_precoFmt(gN.pis*100)+'%</td><td class="r">—</td></tr>';
-    h+='<tr><td>ICMS</td><td class="r">'+_precoFmt(gN.icms*100)+'%</td><td class="r">—</td></tr>';
+    if(gN.r27){
+      h+='<tr><td>ICMS'+(DPreco.params.cbsBaseIcms!==false?' <span style="font-size:.66rem;color:var(--txt3)">('+_precoFmt(gN.icmsNom*100)+'% com a CBS na base)</span>':'')+'</td><td class="r">'+_precoFmt(gN.icms*100)+'%</td><td class="r">—</td></tr>';
+    } else {
+      h+='<tr><td>PIS/Cofins</td><td class="r">'+_precoFmt(gN.pis*100)+'%</td><td class="r">—</td></tr>';
+      h+='<tr><td>ICMS</td><td class="r">'+_precoFmt(gN.icms*100)+'%</td><td class="r">—</td></tr>';
+    }
     h+='<tr><td>Admin</td><td class="r">'+_precoFmt(gN.adminPct*100)+'%</td><td class="r">'+_precoFmt(gS.adminPct*100)+'%</td></tr>';
     h+='<tr><td>Ociosidade máquinas <span class="help" onclick="abrirAjuda(&#39;preco_ociosidade&#39;)">?</span></td><td class="r">'+_precoFmt((gN.ociosPct||0)*100)+'%</td><td class="r">'+_precoFmt((gS.ociosPct||0)*100)+'%</td></tr>';
     h+='<tr><td>Lucro efetivo</td><td class="r">'+_precoFmt(gN.lucroEf*100)+'%</td><td class="r">'+_precoFmt(gS.lucroEf*100)+'%</td></tr>';
-    h+='<tr style="border-top:2px solid var(--line)"><td><b>Preço mínimo</b></td><td class="r"><b style="color:#4a9">R$ '+_precoFmt(gN.preco)+'</b></td><td class="r"><b>R$ '+_precoFmt(gS.preco)+'</b></td></tr>';
+    h+='<tr style="border-top:2px solid var(--line)"><td><b>Preço mínimo</b>'+(gN.r27?' <span style="font-size:.66rem;color:var(--txt3)">(produto, sem CBS)</span>':'')+'</td><td class="r"><b style="color:#4a9">R$ '+_precoFmt(gN.preco)+'</b></td><td class="r"><b>R$ '+_precoFmt(gS.preco)+'</b></td></tr>';
+    if(gN.r27){
+      h+='<tr><td style="color:var(--txt3)">(+) CBS '+_precoFmt(DPreco.params.cbs||0)+'% + IBS '+_precoFmt(DPreco.params.ibs||0)+'% <span style="font-size:.66rem">por fora, sobre o preço − ICMS</span></td><td class="r" style="color:var(--txt3)">R$ '+_precoFmt(gN.cbsVal)+'</td><td class="r">—</td></tr>';
+      h+='<tr><td><b>Total da nota</b> <span style="font-size:.66rem;color:var(--txt3)">(o que o cliente paga)</span></td><td class="r"><b>R$ '+_precoFmt(gN.totalNota)+'</b></td><td class="r">—</td></tr>';
+    }
     h+='</tbody></table>';
   }
   h+='</div>';
@@ -9014,8 +9102,9 @@ function _precoRenderDetalhe(c){
   h+='<div class="maq-card"><div class="maq-card-cab"><span class="maq-card-nome">Seu preço de venda → margem</span></div><div style="padding:10px">';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">';
   const campo=(k,lbl)=>'<div class="maq-field" style="margin:0"><label>'+lbl+' (R$'+un+')</label><input class="preco-pv" data-k="'+k+'" type="number" step="0.01" value="'+(PP[k]||'')+'" placeholder="digite o preço"></div>';
-  h+=campo('cn','Com nota');
-  h+=campo('cnr','Com nota · sem frete');
+  const _s27=_preco27()?' 2027 · sem CBS':'';
+  h+=campo('cn','Com nota'+_s27);
+  h+=campo('cnr','Com nota · sem frete'+_s27);
   h+=campo('sn','Sem nota');
   h+=campo('snr','Sem nota · sem frete');
   h+='</div>';
@@ -9030,9 +9119,14 @@ function _precoRenderDetalhe(c){
     const dim=v=>'<td class="r" style="color:var(--txt3)">'+v+'</td>';
     const linha=(rot,fn,estilo,forte)=>'<tr'+(estilo||'')+'><td'+(forte?'':' style="color:var(--txt3)"')+'>'+(forte?'<b>'+rot+'</b>':rot)+'</td>'+cols.map(cl=>cl.m?fn(cl.m,cl):dim('—')).join('')+'</tr>';
     h+='<div style="overflow-x:auto;margin-top:10px"><table class="frete-tbl" style="min-width:560px"><thead><tr><th></th>'+cols.map(cl=>'<th class="r">'+cl.t+'</th>').join('')+'</tr></thead><tbody>';
+    if(_preco27()){
+      h+=linha('Preço do produto (sem CBS)',m=>'<td class="r">R$ '+_precoFmt(m.preco)+'</td>','',true);
+      h+=linha('(+) CBS + IBS destacada',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.cbsVal):'—'));
+      h+=linha('Total da nota (cliente paga)',(m,cl)=>cl.nota?'<td class="r">R$ '+_precoFmt(m.totalNota)+'</td>':dim('R$ '+_precoFmt(m.preco)));
+    } else
     h+=linha('Preço de venda',m=>'<td class="r">R$ '+_precoFmt(m.preco)+'</td>','',true);
     h+=linha('(−) Custo',m=>dim('R$ '+_precoFmt(m.custo)));
-    h+=linha('(−) PIS/Cofins + ICMS',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.impVenda):'—'));
+    h+=linha(_preco27()?'(−) ICMS <span style="font-size:.66rem">(a CBS/IBS só passa: cobra do cliente e repassa)</span>':'(−) PIS/Cofins + ICMS',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.impVenda):'—'));
     h+=linha('(−) Admin',m=>dim('R$ '+_precoFmt(m.admin)));
     h+=linha('(−) Ociosidade máquinas <span class="help" onclick="abrirAjuda(&#39;preco_ociosidade&#39;)">?</span>',m=>dim('R$ '+_precoFmt(m.ocios||0)));
     h+=linha('(−) IRPJ + CSLL',(m,cl)=>dim(cl.nota?'R$ '+_precoFmt(m.irpjCsll):'—'));
@@ -9041,7 +9135,7 @@ function _precoRenderDetalhe(c){
     h+='</tbody></table></div>';
     const prej=cols.filter(cl=>cl.m && cl.m.lucroLiq<0).map(cl=>cl.t.replace('<br>',' '));
     if(prej.length) h+='<div class="maq-aviso" style="border:1px solid #e0603c;border-radius:9px;margin-top:8px">⚠ Prejuízo em: <b>'+prej.join(', ')+'</b> (custo + impostos passam do preço de venda).</div>';
-    h+='<div class="maq-nota" style="font-size:.7rem;margin-top:6px">Margem líquida = o que sobra no seu bolso depois de custo, impostos e IRPJ/CSLL. Sem nota não paga PIS/Cofins, ICMS nem IRPJ/CSLL. <b>Sem frete</b> = cliente retira na fábrica: o custo não inclui o frete-base (R$ '+_precoFmt(comp.frete||0)+').</div>';
+    h+='<div class="maq-nota" style="font-size:.7rem;margin-top:6px">Margem líquida = o que sobra no seu bolso depois de custo, impostos e IRPJ/CSLL. Sem nota não paga '+(_preco27()?'CBS/IBS':'PIS/Cofins')+', ICMS nem IRPJ/CSLL. <b>Sem frete</b> = cliente retira na fábrica: o custo não inclui o frete-base (R$ '+_precoFmt(comp.frete||0)+').</div>';
   } else {
     h+='<div class="maq-nota" style="font-size:.72rem;margin-top:8px">Digite os preços que você vende este produto pra ver quanto sobra líquido e a margem em cada situação. Os campos vazios ficam de fora.</div>';
   }
